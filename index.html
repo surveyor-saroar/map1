@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hybrid Map with Place Names & Canal Path Trim</title>
+  <title>Hybrid Map with Place Names & Two-Point Canal Path</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -41,7 +41,7 @@
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">হাইব্রিড ম্যাপ ও খালের পাথ প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">হাইব্রিড ম্যাপ ও দুটি পয়েন্টের পাথ প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <canvas id="satCanvas"></canvas>
@@ -79,7 +79,6 @@
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       referenceTemplate:
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      chandinaFile: './chandina.geojson',
       thinLineColor: '#00f5d4',
       thinLineWidth: 1.6
     };
@@ -183,22 +182,6 @@
       totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
     }
 
-    let chandinaRings = [];
-    fetch(CONFIG.chandinaFile)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((g) => {
-        if (!g) return;
-        const walk = (geom) => {
-          if (!geom) return;
-          if (geom.type === 'Polygon' && geom.coordinates[0]) chandinaRings.push(geom.coordinates[0]);
-          else if (geom.type === 'MultiPolygon') geom.coordinates.forEach((p) => p[0] && chandinaRings.push(p[0]));
-        };
-        if (g.type === 'FeatureCollection') g.features.forEach((f) => walk(f.geometry));
-        else if (g.type === 'Feature') walk(g.geometry);
-        else walk(g);
-      })
-      .catch(() => {});
-
     const cam = {
       lat: (POINT_1.lat + POINT_2.lat) / 2,
       lng: (POINT_1.lng + POINT_2.lng) / 2,
@@ -235,7 +218,6 @@
           const dy = h / 2 + (ty * ts - centerZ.y) * factor;
           const size = ts * factor + 0.6;
 
-          // ১. স্যাটেলাইট ইমেজারি লেয়ার
           const satTile = fetchTileFromCache(imageryCache, CONFIG.imageryTemplate, z, ty, wx);
           if (satTile.loaded) {
             satCtx.drawImage(satTile.img, dx, dy, size, size);
@@ -273,7 +255,6 @@
             }
           }
 
-          // ২. স্থানের নাম ও রেফারেন্স ওভারলে লেয়ার
           const refTile = fetchTileFromCache(referenceCache, CONFIG.referenceTemplate, z, ty, wx);
           if (refTile.loaded) {
             labelCtx.drawImage(refTile.img, dx, dy, size, size);
@@ -302,22 +283,6 @@
     function render() {
       drawHybridTiles();
       geoCtx.clearRect(0, 0, w, h);
-
-      if (chandinaRings.length > 0) {
-        geoCtx.save();
-        geoCtx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-        geoCtx.lineWidth = 1.1;
-        chandinaRings.forEach((ring) => {
-          geoCtx.beginPath();
-          ring.forEach((c, idx) => {
-            const p = toScreen(c[1], c[0]);
-            if (idx === 0) geoCtx.moveTo(p.x, p.y); else geoCtx.lineTo(p.x, p.y);
-          });
-          geoCtx.closePath();
-          geoCtx.stroke();
-        });
-        geoCtx.restore();
-      }
 
       if (canalBendPath.length > 1 && trimRatio > 0) {
         const scr = canalBendPath.map((p) => toScreen(p.lat, p.lng));
