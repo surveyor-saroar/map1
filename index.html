@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chandina & Kalakhal - New Map Scene</title>
+  <title>Chandina Border & Kalakhal Trim</title>
   <style>
     * {
       margin: 0;
@@ -45,146 +45,6 @@
       pointer-events: none;
     }
 
-    #calloutLayer {
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      pointer-events: none;
-    }
-
-    /* কলআউট গঠন ও অ্যানিমেশন */
-    .geo-callout {
-      position: absolute;
-      width: 0;
-      height: 0;
-      opacity: 0;
-      transform: translate(-9999px, -9999px);
-      transition: opacity 0.3s ease;
-    }
-
-    .geo-callout.visible {
-      opacity: 1;
-    }
-
-    .anchor-square {
-      position: relative;
-      width: 12px;
-      height: 12px;
-      margin-left: -6px;
-      margin-top: -6px;
-      border: 1.8px solid #00f5d4;
-      background: rgba(15, 23, 42, 0.9);
-      box-shadow: 0 0 10px rgba(0, 245, 212, 0.55);
-    }
-
-    .anchor-square::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 5px;
-      height: 5px;
-      margin-left: -2.5px;
-      margin-top: -2.5px;
-      border-radius: 50%;
-      background: #00f5d4;
-      animation: pulseDot 1.5s ease-in-out infinite;
-    }
-
-    @keyframes pulseDot {
-      0%, 100% {
-        transform: scale(0.8);
-        opacity: 0.45;
-      }
-      50% {
-        transform: scale(1.65);
-        opacity: 1;
-      }
-    }
-
-    .leader-svg {
-      position: absolute;
-      left: 0;
-      top: -52px;
-      width: 64px;
-      height: 54px;
-      overflow: visible;
-    }
-
-    .leader-line {
-      fill: none;
-      stroke: #00f5d4;
-      stroke-width: 1.75;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 140;
-      stroke-dashoffset: 140;
-    }
-
-    .geo-callout.visible .leader-line {
-      animation: drawLeaderPolyline 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    @keyframes drawLeaderPolyline {
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-
-    .callout-box {
-      position: relative;
-      left: 60px;
-      top: -66px;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #f8fafc;
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      border-radius: 4px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 1.35;
-      white-space: nowrap;
-      box-shadow: 0 8px 22px rgba(2, 6, 23, 0.65);
-      animation: subtleCalloutBlink 2.4s ease-in-out infinite;
-    }
-
-    /* উপরের ডান কোণায় সায়ান কর্নার ব্র্যাকেট */
-    .callout-box::before {
-      content: "";
-      position: absolute;
-      top: -2px;
-      right: -2px;
-      width: 8px;
-      height: 8px;
-      border-top: 2px solid #00f5d4;
-      border-right: 2px solid #00f5d4;
-      pointer-events: none;
-    }
-
-    /* নিচের বাম কোণায় সায়ান কর্নার ব্র্যাকেট */
-    .callout-box::after {
-      content: "";
-      position: absolute;
-      bottom: -2px;
-      left: -2px;
-      width: 8px;
-      height: 8px;
-      border-bottom: 2px solid #00f5d4;
-      border-left: 2px solid #00f5d4;
-      pointer-events: none;
-    }
-
-    @keyframes subtleCalloutBlink {
-      0%, 100% {
-        opacity: 1;
-      }
-      50% {
-        opacity: 0.86;
-      }
-    }
-
     .top-bar {
       position: fixed;
       top: 14px;
@@ -206,7 +66,7 @@
     }
 
     .btn:hover {
-      border-color: #00f5d4;
+      border-color: #ffd400;
     }
 
     .bottom-bar {
@@ -216,7 +76,7 @@
       z-index: 20;
       background: rgba(15, 23, 42, 0.9);
       color: #e2e8f0;
-      border: 1px solid rgba(0, 245, 212, 0.28);
+      border: 1px solid rgba(255, 212, 0, 0.28);
       padding: 7px 12px;
       border-radius: 7px;
       font-size: 12px;
@@ -226,20 +86,19 @@
 <body>
   <div class="top-bar">
     <button class="btn" id="replayBtn">আবার চালান</button>
-    <button class="btn" id="focusBtn">কাদুটি বাজার</button>
+    <button class="btn" id="fitBtn">সম্পূর্ণ ট্রিম</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">নতুন ম্যাপ সিন লোড হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">চান্দিনা বর্ডার ও কালাখাল ট্রিম লোড হচ্ছে...</div>
 
   <div id="stage">
     <canvas id="satCanvas"></canvas>
     <canvas id="geoCanvas"></canvas>
-    <div id="calloutLayer"></div>
   </div>
 
   <script>
     const CONFIG = {
-      durationSec: 8.0,
+      durationSec: 7.0,
       tileSize: 256,
       tileTemplate:
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -247,23 +106,22 @@
         chandina: './chandina.geojson',
         kalakhal: './kalakhal.geojson'
       },
-      cam: {
-        startLat: 23.485,
-        startLng: 90.995,
-        startZoom: 12.2,
-        targetLat: 23.462,
-        targetLng: 90.978,
-        targetZoom: 14.3
+      defaultCenter: { lat: 23.475, lng: 90.988, zoom: 12.6 },
+      targetZoom: 13.8,
+      borderStyle: {
+        color: '#ffffff',
+        width: 1.25
       },
-      calloutTitle: 'কাদুটি বাজার • Kaduti Bazar',
-      showCalloutAt: 0.45
+      trimStyle: {
+        color: '#ffd400',
+        width: 2.2
+      }
     };
 
     const satCanvas = document.getElementById('satCanvas');
     const satCtx = satCanvas.getContext('2d');
     const geoCanvas = document.getElementById('geoCanvas');
     const geoCtx = geoCanvas.getContext('2d');
-    const calloutLayer = document.getElementById('calloutLayer');
     const statusText = document.getElementById('statusText');
 
     let w = 0;
@@ -310,8 +168,8 @@
     }
 
     let chandinaRings = [];
-    let khalPoints = [];
-    let anchorPt = { lat: CONFIG.cam.targetLat, lng: CONFIG.cam.targetLng };
+    let kalakhalPts = [];
+    let khalCenter = { ...CONFIG.defaultCenter };
 
     function parseRings(geojson) {
       const rings = [];
@@ -365,10 +223,8 @@
       return a;
     }
 
-    function parseKhal(geojson) {
+    function parseKalakhal(geojson) {
       const rawPts = [];
-      let foundPoint = null;
-
       function walkCoords(coords) {
         if (!Array.isArray(coords)) return;
         if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
@@ -378,26 +234,17 @@
         coords.forEach(walkCoords);
       }
 
-      const feats = geojson && Array.isArray(geojson.features) ? geojson.features : [];
-      feats.forEach((f) => {
-        const props = f.properties || {};
-        const label = String(
-          props.name || props.Name || props.title || props.label || props.bazar || ''
-        ).toLowerCase();
-        if (f.geometry && f.geometry.type === 'Point' && Array.isArray(f.geometry.coordinates)) {
-          const pt = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
-          if (!foundPoint || label.includes('kaduti') || label.includes('bazar') || label.includes('কাদুটি')) {
-            foundPoint = pt;
-          }
-        } else if (f.geometry && f.geometry.type !== 'Point') {
-          walkCoords(f.geometry.coordinates);
-        }
-      });
-
-      if (!rawPts.length && geojson.coordinates) {
+      if (geojson.type === 'FeatureCollection') {
+        geojson.features.forEach((f) => {
+          if (f.geometry) walkCoords(f.geometry.coordinates);
+        });
+      } else if (geojson.type === 'Feature' && geojson.geometry) {
+        walkCoords(geojson.geometry.coordinates);
+      } else if (geojson.coordinates) {
         walkCoords(geojson.coordinates);
       }
 
+      // চান্দিনা বর্ডারের ভেতরে ট্রিম লাইন সীমাবদ্ধ রাখা
       const clipped = [];
       for (let i = 0; i < rawPts.length; i++) {
         const pt = rawPts[i];
@@ -409,16 +256,19 @@
         }
       }
 
-      khalPoints = clipped.length > 1 ? clipped : rawPts;
+      kalakhalPts = clipped.length > 1 ? clipped : rawPts;
 
-      if (foundPoint) {
-        anchorPt = foundPoint;
-      } else if (khalPoints.length > 0) {
-        anchorPt = khalPoints[Math.floor(khalPoints.length * 0.45)];
+      if (kalakhalPts.length > 0) {
+        let sLat = 0, sLng = 0;
+        kalakhalPts.forEach((p) => {
+          sLat += p.lat;
+          sLng += p.lng;
+        });
+        khalCenter = {
+          lat: sLat / kalakhalPts.length,
+          lng: sLng / kalakhalPts.length
+        };
       }
-
-      CONFIG.cam.targetLat = anchorPt.lat;
-      CONFIG.cam.targetLng = anchorPt.lng;
     }
 
     async function loadGeoData() {
@@ -430,25 +280,14 @@
         chandinaRings = parseRings(await cRes.json());
       }
       if (kRes && kRes.ok) {
-        parseKhal(await kRes.json());
+        parseKalakhal(await kRes.json());
       }
     }
 
-    const callout = document.createElement('div');
-    callout.className = 'geo-callout';
-    callout.innerHTML = `
-      <div class="anchor-square"></div>
-      <svg class="leader-svg" viewBox="0 0 64 54">
-        <polyline class="leader-line" points="0,52 38,10 60,10"></polyline>
-      </svg>
-      <div class="callout-box">${CONFIG.calloutTitle}</div>
-    `;
-    calloutLayer.appendChild(callout);
-
     const viewState = {
-      lat: CONFIG.cam.startLat,
-      lng: CONFIG.cam.startLng,
-      zoom: CONFIG.cam.startZoom,
+      lat: CONFIG.defaultCenter.lat,
+      lng: CONFIG.defaultCenter.lng,
+      zoom: CONFIG.defaultCenter.zoom,
       trim: 0
     };
 
@@ -457,15 +296,26 @@
       return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
     }
 
+    function getPointAlongTrim(ratio) {
+      if (!kalakhalPts.length) return khalCenter;
+      if (kalakhalPts.length === 1) return kalakhalPts[0];
+      const idx = Math.min(
+        kalakhalPts.length - 1,
+        Math.floor(Math.max(0, Math.min(1, ratio)) * (kalakhalPts.length - 1))
+      );
+      return kalakhalPts[idx];
+    }
+
     function updateFrameState(p) {
       const e = ease(p);
-      viewState.lat = CONFIG.cam.startLat + (CONFIG.cam.targetLat - CONFIG.cam.startLat) * e;
-      viewState.lng = CONFIG.cam.startLng + (CONFIG.cam.targetLng - CONFIG.cam.startLng) * e;
-      viewState.zoom = CONFIG.cam.startZoom + (CONFIG.cam.targetZoom - CONFIG.cam.startZoom) * e;
-      viewState.trim = Math.min(1, p * 1.15);
+      viewState.trim = e;
 
-      if (p >= CONFIG.showCalloutAt) callout.classList.add('visible');
-      else callout.classList.remove('visible');
+      const startPt = kalakhalPts[0] || CONFIG.defaultCenter;
+      const followPt = getPointAlongTrim(e);
+
+      viewState.lat = startPt.lat + (followPt.lat - startPt.lat) * 0.65 + (khalCenter.lat - startPt.lat) * 0.35 * e;
+      viewState.lng = startPt.lng + (followPt.lng - startPt.lng) * 0.65 + (khalCenter.lng - startPt.lng) * 0.35 * e;
+      viewState.zoom = CONFIG.defaultCenter.zoom + (CONFIG.targetZoom - CONFIG.defaultCenter.zoom) * Math.sin(e * Math.PI);
     }
 
     function toScreen(lat, lng) {
@@ -517,10 +367,11 @@
       drawTiles();
       geoCtx.clearRect(0, 0, w, h);
 
+      // চান্দিনা বর্ডার
       if (chandinaRings.length > 0) {
         geoCtx.save();
-        geoCtx.strokeStyle = '#ffffff';
-        geoCtx.lineWidth = 1.25;
+        geoCtx.strokeStyle = CONFIG.borderStyle.color;
+        geoCtx.lineWidth = CONFIG.borderStyle.width;
         chandinaRings.forEach((ring) => {
           if (!ring.length) return;
           geoCtx.beginPath();
@@ -535,8 +386,9 @@
         geoCtx.restore();
       }
 
-      if (khalPoints.length > 1 && viewState.trim > 0) {
-        const pts = khalPoints.map((p) => toScreen(p.lat, p.lng));
+      // কালাখাল ট্রিম লাইন (একটিমাত্র ট্রিম লাইন)
+      if (kalakhalPts.length > 1 && viewState.trim > 0) {
+        const pts = kalakhalPts.map((p) => toScreen(p.lat, p.lng));
         let totalLen = 0;
         const cum = [0];
         for (let i = 1; i < pts.length; i++) {
@@ -546,8 +398,8 @@
         const targetLen = totalLen * viewState.trim;
 
         geoCtx.save();
-        geoCtx.strokeStyle = '#ffd400';
-        geoCtx.lineWidth = 2.2;
+        geoCtx.strokeStyle = CONFIG.trimStyle.color;
+        geoCtx.lineWidth = CONFIG.trimStyle.width;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
         geoCtx.beginPath();
@@ -569,9 +421,6 @@
         geoCtx.stroke();
         geoCtx.restore();
       }
-
-      const anchorScr = toScreen(anchorPt.lat, anchorPt.lng);
-      callout.style.transform = `translate(${anchorScr.x.toFixed(1)}px, ${anchorScr.y.toFixed(1)}px)`;
     }
 
     let elapsed = 0;
@@ -580,7 +429,6 @@
     function resetRun() {
       elapsed = 0;
       lastTime = null;
-      callout.classList.remove('visible');
     }
 
     function loop(now) {
@@ -594,12 +442,12 @@
       updateFrameState(p);
       drawOverlay();
 
-      statusText.textContent = `চান্দিনা ও কাদুটি বাজার | ${elapsed.toFixed(1)}s / ${CONFIG.durationSec.toFixed(1)}s`;
+      statusText.textContent = `চান্দিনা বর্ডার ও কালাখাল ট্রিম | ${elapsed.toFixed(1)}s / ${CONFIG.durationSec.toFixed(1)}s`;
       requestAnimationFrame(loop);
     }
 
     document.getElementById('replayBtn').addEventListener('click', resetRun);
-    document.getElementById('focusBtn').addEventListener('click', () => {
+    document.getElementById('fitBtn').addEventListener('click', () => {
       elapsed = CONFIG.durationSec;
       updateFrameState(1);
       drawOverlay();
