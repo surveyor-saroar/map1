@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap Place Labels & Canal Path</title>
+  <title>OpenStreetMap Zoom 7 & Canal Path</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -40,7 +40,7 @@
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">OpenStreetMap ও খালের পাথ প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">OpenStreetMap (Zoom 7) প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <canvas id="osmCanvas"></canvas>
@@ -72,7 +72,6 @@
     const CONFIG = {
       durationSec: 5.5,
       tileSize: 256,
-      // OpenStreetMap স্ট্যান্ডার্ড টাইল (স্থানের নাম, রাস্তা, বাজার ও এলাকার লেবেলসহ)
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00c2a8',
       thinLineWidth: 1.8
@@ -175,10 +174,11 @@
       totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
     }
 
+    // জুম লেভেল ৭
     const cam = {
       lat: (POINT_1.lat + POINT_2.lat) / 2,
       lng: (POINT_1.lng + POINT_2.lng) / 2,
-      zoom: 15.2
+      zoom: 7
     };
 
     function toScreen(lat, lng) {
@@ -329,7 +329,7 @@
       render();
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `OpenStreetMap | বাঁক: ${VIA_POINTS.length} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `OSM Zoom 7 | বাঁক: ${VIA_POINTS.length} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
       requestAnimationFrame(loop);
     }
 
