@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap Zoom 7 & Canal Path</title>
+  <title>OpenStreetMap Zoom 15 - Interactive Mouse Zoom & Canal Path</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -11,7 +11,13 @@
       background: #0b1220; overflow: hidden;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #0b1220; }
+    #stage {
+      position: relative; width: 100vw; height: 100vh;
+      overflow: hidden; background: #0b1220;
+      cursor: crosshair;
+    }
+    #stage.dragging { cursor: grabbing; }
+
     #osmCanvas, #geoCanvas {
       position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
     }
@@ -21,7 +27,7 @@
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 20; display: flex; gap: 8px; }
     .btn {
       background: rgba(15, 23, 42, 0.92); color: #f8fafc;
-      border: 1px solid rgba(0, 245, 212, 0.4); padding: 7px 13px;
+      border: 1px solid rgba(0, 245, 212, 0.4); padding: 7px 12px;
       border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .btn:hover { background: rgba(0, 245, 212, 0.18); }
@@ -30,17 +36,20 @@
       position: fixed; bottom: 14px; left: 14px; z-index: 20;
       background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
       border: 1px solid rgba(0, 245, 212, 0.35); padding: 8px 13px;
-      border-radius: 7px; font-size: 12px; line-height: 1.45;
+      border-radius: 7px; font-size: 12px; line-height: 1.5;
     }
   </style>
 </head>
 <body>
   <div class="top-bar">
+    <button class="btn" id="zoomInBtn">+ জুম</button>
+    <button class="btn" id="zoomOutBtn">- আনজুম</button>
+    <button class="btn" id="resetViewBtn">জুম 15 রিসেট</button>
     <button class="btn" id="replayBtn">আবার চালান</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">OpenStreetMap (Zoom 7) প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">Zoom: 15.00 | মাউস হুইল দিয়ে জুম-আনজুম ও ড্র্যাগ করুন</div>
 
   <div id="stage">
     <canvas id="osmCanvas"></canvas>
@@ -66,7 +75,7 @@
     };
 
     // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন:
-    // উদাহরণ: { lat: dms(23, 24, 2.0, 'N'), lng: dms(90, 58, 5.0, 'E') }
+    // উদাহরণ: { lat: 23.4008, lng: 90.9682 }
     const VIA_POINTS = [];
 
     const CONFIG = {
@@ -74,9 +83,12 @@
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00c2a8',
-      thinLineWidth: 1.8
+      thinLineWidth: 1.8,
+      minZoom: 4,
+      maxZoom: 19
     };
 
+    const stage = document.getElementById('stage');
     const osmCanvas = document.getElementById('osmCanvas');
     const osmCtx = osmCanvas.getContext('2d');
     const geoCanvas = document.getElementById('geoCanvas');
@@ -94,7 +106,6 @@
     resize();
 
     const osmCache = new Map();
-
     function fetchOsmTile(z, x, y) {
       const key = `${z}/${x}/${y}`;
       if (osmCache.has(key)) return osmCache.get(key);
@@ -119,6 +130,14 @@
       return { x, y };
     }
 
+    function worldPxToLatLng(wx, wy, zoom) {
+      const scale = CONFIG.tileSize * Math.pow(2, zoom);
+      const lng = (wx / scale) * 360 - 180;
+      const mercN = Math.PI - (2 * Math.PI * wy) / scale;
+      const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(mercN) - Math.exp(-mercN)));
+      return { lat, lng };
+    }
+
     function haversineMeters(a, b) {
       const R = 6371000;
       const dLat = ((b.lat - a.lat) * Math.PI) / 180;
@@ -133,32 +152,24 @@
       if (controlPts.length <= 2) return controlPts;
       const out = [];
       const n = controlPts.length;
-
       for (let i = 0; i < n - 1; i++) {
         const p0 = controlPts[Math.max(0, i - 1)];
         const p1 = controlPts[i];
         const p2 = controlPts[i + 1];
         const p3 = controlPts[Math.min(n - 1, i + 2)];
-
         for (let s = 0; s < stepsPerSegment; s++) {
           const t = s / stepsPerSegment;
-          const t2 = t * t;
-          const t3 = t2 * t;
-
+          const t2 = t * t, t3 = t2 * t;
           const lat = 0.5 * (
-            (2 * p1.lat) +
-            (-p0.lat + p2.lat) * t +
+            (2 * p1.lat) + (-p0.lat + p2.lat) * t +
             (2 * p0.lat - 5 * p1.lat + 4 * p2.lat - p3.lat) * t2 +
             (-p0.lat + 3 * p1.lat - 3 * p2.lat + p3.lat) * t3
           );
-
           const lng = 0.5 * (
-            (2 * p1.lng) +
-            (-p0.lng + p2.lng) * t +
+            (2 * p1.lng) + (-p0.lng + p2.lng) * t +
             (2 * p0.lng - 5 * p1.lng + 4 * p2.lng - p3.lng) * t2 +
             (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lng) * t3
           );
-
           out.push({ lat, lng });
         }
       }
@@ -174,18 +185,86 @@
       totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
     }
 
-    // জুম লেভেল ৭
-    const cam = {
+    const INITIAL_CENTER = {
       lat: (POINT_1.lat + POINT_2.lat) / 2,
       lng: (POINT_1.lng + POINT_2.lng) / 2,
-      zoom: 7
+      zoom: 15
     };
+
+    const cam = { ...INITIAL_CENTER };
 
     function toScreen(lat, lng) {
       const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
       const pt = toWorldPx(lat, lng, cam.zoom);
       return { x: w / 2 + (pt.x - c.x), y: h / 2 + (pt.y - c.y) };
     }
+
+    function screenToLatLng(sx, sy) {
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      return worldPxToLatLng(c.x + (sx - w / 2), c.y + (sy - h / 2), cam.zoom);
+    }
+
+    // মাউস পয়েন্টারকে কেন্দ্র করে জুম ইন / জুম আউট
+    function zoomAtPoint(deltaZoom, anchorX, anchorY) {
+      const newZoom = Math.max(CONFIG.minZoom, Math.min(CONFIG.maxZoom, cam.zoom + deltaZoom));
+      if (Math.abs(newZoom - cam.zoom) < 0.0001) return;
+
+      const geoUnderMouse = screenToLatLng(anchorX, anchorY);
+      cam.zoom = newZoom;
+
+      const newMouseWorld = toWorldPx(geoUnderMouse.lat, geoUnderMouse.lng, cam.zoom);
+      const newCenterWorld = {
+        x: newMouseWorld.x - (anchorX - w / 2),
+        y: newMouseWorld.y - (anchorY - h / 2)
+      };
+      const newCenterGeo = worldPxToLatLng(newCenterWorld.x, newCenterWorld.y, cam.zoom);
+      cam.lat = newCenterGeo.lat;
+      cam.lng = newCenterGeo.lng;
+    }
+
+    // মাউস স্টেট ও ইন্টারঅ্যাকশন
+    const mouse = { x: w / 2, y: h / 2, inside: false, dragging: false, lastX: 0, lastY: 0 };
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.55 : -0.55;
+      zoomAtPoint(step, e.clientX, e.clientY);
+    }, { passive: false });
+
+    stage.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      mouse.dragging = true;
+      mouse.lastX = e.clientX;
+      mouse.lastY = e.clientY;
+      stage.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.inside = true;
+
+      if (mouse.dragging) {
+        const dx = e.clientX - mouse.lastX;
+        const dy = e.clientY - mouse.lastY;
+        mouse.lastX = e.clientX;
+        mouse.lastY = e.clientY;
+
+        const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+        const moved = worldPxToLatLng(c.x - dx, c.y - dy, cam.zoom);
+        cam.lat = moved.lat;
+        cam.lng = moved.lng;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      mouse.dragging = false;
+      stage.classList.remove('dragging');
+    });
+
+    stage.addEventListener('mouseleave', () => {
+      mouse.inside = false;
+    });
 
     function drawOsmTiles() {
       const ts = CONFIG.tileSize;
@@ -265,6 +344,23 @@
       geoCtx.restore();
     }
 
+    function drawMousePointerRing() {
+      if (!mouse.inside) return;
+      geoCtx.save();
+      geoCtx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      geoCtx.lineWidth = 2;
+      geoCtx.beginPath();
+      geoCtx.arc(mouse.x, mouse.y, 10, 0, Math.PI * 2);
+      geoCtx.stroke();
+
+      geoCtx.strokeStyle = '#00f5d4';
+      geoCtx.lineWidth = 1.2;
+      geoCtx.beginPath();
+      geoCtx.arc(mouse.x, mouse.y, 10, 0, Math.PI * 2);
+      geoCtx.stroke();
+      geoCtx.restore();
+    }
+
     let trimRatio = 0;
 
     function render() {
@@ -312,6 +408,8 @@
       if (trimRatio >= 0.98) {
         drawPin(POINT_2, '#eab308', '২য় পয়েন্ট');
       }
+
+      drawMousePointerRing();
     }
 
     let elapsed = 0, lastTs = null;
@@ -327,12 +425,22 @@
       trimRatio = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 
       render();
+
+      const cursorGeo = screenToLatLng(mouse.x, mouse.y);
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `OSM Zoom 7 | বাঁক: ${VIA_POINTS.length} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `Zoom: ${cam.zoom.toFixed(2)} | মাউস: ${cursorGeo.lat.toFixed(5)}°N, ${cursorGeo.lng.toFixed(5)}°E | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+
       requestAnimationFrame(loop);
     }
 
+    document.getElementById('zoomInBtn').addEventListener('click', () => zoomAtPoint(0.7, w / 2, h / 2));
+    document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, w / 2, h / 2));
+    document.getElementById('resetViewBtn').addEventListener('click', () => {
+      cam.lat = INITIAL_CENTER.lat;
+      cam.lng = INITIAL_CENTER.lng;
+      cam.zoom = 15;
+    });
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => { elapsed = CONFIG.durationSec; trimRatio = 1; });
 
