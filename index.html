@@ -3,23 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Full Screen 2.5D Z-Depth & Return Rotation</title>
+  <title>OpenStreetMap - Seamless Full Screen Deep Z-Position & 45° Rotation</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
       width: 100%; height: 100%;
-      background: #0b1220; overflow: hidden;
+      background: #e5e3df; overflow: hidden;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     #stage {
       position: relative; width: 100vw; height: 100vh;
-      overflow: hidden; background: #0b1220;
+      overflow: hidden; background: #e5e3df;
       cursor: crosshair;
-      perspective: 1200px;
+      perspective: 950px;
     }
     #stage.dragging { cursor: grabbing; }
 
-    /* স্ক্রিনের চেয়ে বড় ওভারস্ক্যান কন্টেইনার যাতে 3D টিল্ট ও ৪৫° রোটেশনেও উপর-নিচ খালি না হয় */
     #mapWorld {
       position: absolute;
       left: 50%; top: 50%;
@@ -54,12 +53,12 @@
   <div class="top-bar">
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">জুম 15 রিসেট</button>
+    <button class="btn" id="resetViewBtn">জুম 16.5 রিসেট</button>
     <button class="btn" id="replayBtn">আবার চালান</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">Z-Position ও রোটেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">গভীর Z-Position ও রোটেশন লোড হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -86,23 +85,23 @@
       lng: dms(90, 57, 51.90, 'E')
     };
 
-    // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন:
-    // উদাহরণ: { lat: 23.4008, lng: 90.9682 }
+    // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
     const CONFIG = {
       durationSec: 7.0,
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      thinLineColor: '#00c2a8',
-      thinLineWidth: 2.0,
+      thinLineColor: '#00bfa5',
+      thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      // Z-Position ও 45° Rotation (গিয়ে আবার 0°-তে ফেরত আসা)
-      startZoomZ: 14.0,
-      endZoomZ: 15.0,
-      maxTiltDeg: 22,
-      peakRotationDeg: -45
+      // আরও গভীর Z-Position ও 45° রোটেশন সেটিংস
+      startZoomZ: 14.5,       // শুরুতে Z উচ্চতা
+      endZoomZ: 16.5,         // আরও নিচে নেমে Zoom 16.5 (সর্বোচ্চ 19 পর্যন্ত নেওয়া যায়)
+      maxTiltDeg: 42,         // 42° গভীর 2.5D Z-টিল্ট
+      maxTranslateZ: 140,     // ক্যামেরার দিকে অতিরিক্ত Z-ডেপথ (px)
+      peakRotationDeg: -45    // ডান থেকে বামে ৪৫° ঘুরে আবার ০°-তে ফেরত আসা
     };
 
     const stage = document.getElementById('stage');
@@ -113,15 +112,15 @@
     const geoCtx = geoCanvas.getContext('2d');
     const statusText = document.getElementById('statusText');
 
-    let vw = 0, vh = 0; // ভিউপোর্ট সাইজ
-    let cw = 0, ch = 0; // ওভারস্ক্যান ক্যানভাস সাইজ (যাতে টিল্ট ও রোটেশনে কোনো ফাঁকা না থাকে)
+    let vw = 0, vh = 0;
+    let cw = 0, ch = 0;
 
     function resize() {
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      // ডায়াগোনালের ২.২ গুণ বর্গাকার ক্যানভাস নিলে যেকোনো অ্যাঙ্গেলে ফুল-স্ক্রিন ভরাট থাকবে
-      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 2.2);
+      // গভীর 42° টিল্ট ও 45° রোটেশনেও যেন চারপাশ পুরোপুরি ভরাট থাকে সেজন্য ২.৬x ওভারস্ক্যান
+      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 2.6);
       cw = overscanSize;
       ch = overscanSize;
 
@@ -226,12 +225,12 @@
       lng: POINT_1.lng,
       zoom: CONFIG.startZoomZ,
       rotZ: 0,
-      tiltX: 0
+      tiltX: 0,
+      posZ: 0
     };
 
     let autoCameraActive = true;
 
-    // ওভারস্ক্যান ক্যানভাসের কেন্দ্র (cw/2, ch/2) অনুযায়ী স্থানাঙ্ক
     function toCanvas(lat, lng) {
       const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
       const pt = toWorldPx(lat, lng, cam.zoom);
@@ -269,7 +268,7 @@
       cam.lng = newCenterGeo.lng;
     }
 
-    const mouse = { vx: vw / 2, vy: vh / 2, inside: false, dragging: false, lastX: 0, lastY: 0 };
+    const mouse = { dragging: false, lastX: 0, lastY: 0 };
 
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -287,25 +286,20 @@
     });
 
     window.addEventListener('mousemove', (e) => {
-      mouse.vx = e.clientX;
-      mouse.vy = e.clientY;
-      mouse.inside = true;
+      if (!mouse.dragging) return;
+      const dx = e.clientX - mouse.lastX;
+      const dy = e.clientY - mouse.lastY;
+      mouse.lastX = e.clientX;
+      mouse.lastY = e.clientY;
 
-      if (mouse.dragging) {
-        const dx = e.clientX - mouse.lastX;
-        const dy = e.clientY - mouse.lastY;
-        mouse.lastX = e.clientX;
-        mouse.lastY = e.clientY;
+      const rad = (-cam.rotZ * Math.PI) / 180;
+      const rdx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const rdy = dx * Math.sin(rad) + dy * Math.cos(rad);
 
-        const rad = (-cam.rotZ * Math.PI) / 180;
-        const rdx = dx * Math.cos(rad) - dy * Math.sin(rad);
-        const rdy = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-        const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
-        const moved = worldPxToLatLng(c.x - rdx, c.y - rdy, cam.zoom);
-        cam.lat = moved.lat;
-        cam.lng = moved.lng;
-      }
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const moved = worldPxToLatLng(c.x - rdx, c.y - rdy, cam.zoom);
+      cam.lat = moved.lat;
+      cam.lng = moved.lng;
     });
 
     window.addEventListener('mouseup', () => {
@@ -313,18 +307,11 @@
       stage.classList.remove('dragging');
     });
 
-    stage.addEventListener('mouseleave', () => {
-      mouse.inside = false;
-    });
-
-    function drawOsmTiles() {
+    // নির্দিষ্ট একটি জুম লেভেলের টাইল স্তর আঁকার ফাংশন (ব্যাকগ্রাউন্ড লেয়ার হিসেবেও কাজ করে)
+    function drawTileLayerAtZoom(zLevel) {
       const ts = CONFIG.tileSize;
-      osmCtx.fillStyle = '#0b1220';
-      osmCtx.fillRect(0, 0, cw, ch);
-
-      const z = Math.max(1, Math.min(19, Math.round(cam.zoom)));
-      const factor = Math.pow(2, cam.zoom - z);
-      const centerZ = toWorldPx(cam.lat, cam.lng, z);
+      const factor = Math.pow(2, cam.zoom - zLevel);
+      const centerZ = toWorldPx(cam.lat, cam.lng, zLevel);
 
       const halfW = (cw / 2) / factor;
       const halfH = (ch / 2) / factor;
@@ -332,29 +319,29 @@
       const minX = Math.floor((centerZ.x - halfW) / ts);
       const maxX = Math.floor((centerZ.x + halfW) / ts);
       const minY = Math.max(0, Math.floor((centerZ.y - halfH) / ts));
-      const maxY = Math.min(Math.pow(2, z) - 1, Math.floor((centerZ.y + halfH) / ts));
-      const totalX = Math.pow(2, z);
+      const maxY = Math.min(Math.pow(2, zLevel) - 1, Math.floor((centerZ.y + halfH) / ts));
+      const totalX = Math.pow(2, zLevel);
 
       for (let ty = minY; ty <= maxY; ty++) {
         for (let tx = minX; tx <= maxX; tx++) {
           const wx = ((tx % totalX) + totalX) % totalX;
           const dx = cw / 2 + (tx * ts - centerZ.x) * factor;
           const dy = ch / 2 + (ty * ts - centerZ.y) * factor;
-          const size = ts * factor + 0.6;
+          const size = ts * factor + 0.8;
 
-          const tile = fetchOsmTile(z, wx, ty);
+          const tile = fetchOsmTile(zLevel, wx, ty);
           if (tile.loaded) {
             osmCtx.drawImage(tile.img, dx, dy, size, size);
           } else {
-            let fallbackDrawn = false;
-            for (let pz = z - 1; pz >= Math.max(1, z - 4); pz--) {
-              const pFactor = Math.pow(2, z - pz);
+            // লোড না হওয়া পর্যন্ত প্যারেন্ট জুমের লোড হওয়া টাইল থেকে অংশ কেটে দেখানো
+            for (let pz = zLevel - 1; pz >= Math.max(1, zLevel - 5); pz--) {
+              const pFactor = Math.pow(2, zLevel - pz);
               const px = Math.floor(wx / pFactor);
               const py = Math.floor(ty / pFactor);
               const pTotalX = Math.pow(2, pz);
               const pWx = ((px % pTotalX) + pTotalX) % pTotalX;
               const pTile = osmCache.get(`${pz}/${pWx}/${py}`);
-              if (pTile && pTile.loaded) {
+              if (pTile && pTile.loaded && pTile.img.naturalWidth > 0) {
                 const subX = (wx % pFactor) / pFactor;
                 const subY = (ty % pFactor) / pFactor;
                 const sSize = pTile.img.naturalWidth / pFactor;
@@ -369,17 +356,25 @@
                   size,
                   size
                 );
-                fallbackDrawn = true;
                 break;
               }
-            }
-            if (!fallbackDrawn) {
-              osmCtx.fillStyle = '#111c2e';
-              osmCtx.fillRect(dx, dy, size, size);
             }
           }
         }
       }
+    }
+
+    function drawOsmTiles() {
+      // OSM ম্যাপের স্বাভাবিক হালকা ব্যাকগ্রাউন্ড রঙ (যাতে কখনো কালো না দেখায়)
+      osmCtx.fillStyle = '#e5e3df';
+      osmCtx.fillRect(0, 0, cw, ch);
+
+      const targetZ = Math.max(1, Math.min(19, Math.round(cam.zoom)));
+
+      // আগে নিচের বেস জুম (targetZ - 1 ও targetZ - 2) এঁকে নেওয়া হয়, যাতে রোটেশন বা জুমে কোনো টাইল ফাঁকা না থাকে
+      if (targetZ - 2 >= 1) drawTileLayerAtZoom(targetZ - 2);
+      if (targetZ - 1 >= 1) drawTileLayerAtZoom(targetZ - 1);
+      drawTileLayerAtZoom(targetZ);
     }
 
     function drawPin(pt, color, text) {
@@ -389,7 +384,7 @@
       geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
 
       geoCtx.fillStyle = color; geoCtx.strokeStyle = '#070d16'; geoCtx.lineWidth = 1.5;
-      geoCtx.beginPath(); geoCtx.arc(0, 0, 4.4, 0, Math.PI * 2); geoCtx.fill(); geoCtx.stroke();
+      geoCtx.beginPath(); geoCtx.arc(0, 0, 4.6, 0, Math.PI * 2); geoCtx.fill(); geoCtx.stroke();
 
       geoCtx.font = '600 11.5px system-ui, sans-serif';
       const pad = 7, tw = geoCtx.measureText(text).width;
@@ -403,10 +398,10 @@
     let trimRatio = 0;
 
     function applyCamera3DTransform() {
-      // টিল্ট ও রোটেশনের সময় চারপাশ পুরোপুরি ঢেকে রাখতে সামান্য স্কেল ও সেন্টার অ্যাঙ্কর
-      const tiltScale = 1 + (cam.tiltX / CONFIG.maxTiltDeg) * 0.22;
+      // গভীর 42° টিল্ট ও 45° রোটেশনেও যেন চারপাশ পুরোপুরি ভরাট থাকে সেজন্য পর্যাপ্ত স্কেল + translateZ
+      const tiltBoost = 1.18 + (cam.tiltX / CONFIG.maxTiltDeg) * 0.34;
       mapWorld.style.transform =
-        `translate(-50%, -50%) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${tiltScale.toFixed(3)})`;
+        `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${tiltBoost.toFixed(3)})`;
     }
 
     function render() {
@@ -451,7 +446,7 @@
         geoCtx.restore();
       }
 
-      drawPin(POINT_1, '#00c2a8', '১ম পয়েন্ট');
+      drawPin(POINT_1, '#00bfa5', '১ম পয়েন্ট');
       if (trimRatio >= 0.98) {
         drawPin(POINT_2, '#eab308', '২য় পয়েন্ট');
       }
@@ -468,6 +463,7 @@
       cam.zoom = CONFIG.startZoomZ;
       cam.rotZ = 0;
       cam.tiltX = 0;
+      cam.posZ = 0;
     }
 
     function loop(ts) {
@@ -481,7 +477,6 @@
       trimRatio = ease;
 
       if (autoCameraActive) {
-        // ১ম পয়েন্ট থেকে ২য় পয়েন্টের মাঝামাঝি এসে স্থির হওয়া
         const targetCenter = {
           lat: (POINT_1.lat + POINT_2.lat) / 2,
           lng: (POINT_1.lng + POINT_2.lng) / 2
@@ -489,20 +484,21 @@
         cam.lat = POINT_1.lat + (targetCenter.lat - POINT_1.lat) * ease;
         cam.lng = POINT_1.lng + (targetCenter.lng - POINT_1.lng) * ease;
 
-        // Z-Position: ওপর থেকে নিচে Zoom 15-এ নামা
+        // Z-Position: আরও নিচে Zoom 16.5 পর্যন্ত নামা
         cam.zoom = CONFIG.startZoomZ + (CONFIG.endZoomZ - CONFIG.startZoomZ) * ease;
 
-        // সাইন কার্ভ (sin(π * ease)): শুরুতে 0° -> মাঝপথে -45° ডান থেকে বামে ঘুরে -> শেষে আবার 0°-তে ফেরত আসবে
+        // ডান থেকে বামে 45° ঘুরে এবং 42° Z-টিল্ট নিয়ে আবার 0°-তে ফেরত আসা
         const roundTripWave = Math.sin(Math.PI * ease);
         cam.rotZ = CONFIG.peakRotationDeg * roundTripWave;
         cam.tiltX = CONFIG.maxTiltDeg * roundTripWave;
+        cam.posZ = CONFIG.maxTranslateZ * roundTripWave;
       }
 
       render();
 
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `Zoom(Z): ${cam.zoom.toFixed(2)} | Tilt: ${cam.tiltX.toFixed(1)}° | Rot: ${cam.rotZ.toFixed(1)}° | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `Z-Zoom: ${cam.zoom.toFixed(2)} (সর্বোচ্চ 19) | Z-Tilt: ${cam.tiltX.toFixed(1)}° | Rot: ${cam.rotZ.toFixed(1)}° | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
 
       requestAnimationFrame(loop);
     }
@@ -513,9 +509,10 @@
       autoCameraActive = false;
       cam.lat = INITIAL_CENTER.lat;
       cam.lng = INITIAL_CENTER.lng;
-      cam.zoom = 15;
+      cam.zoom = 16.5;
       cam.rotZ = 0;
       cam.tiltX = 0;
+      cam.posZ = 0;
     });
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
@@ -527,6 +524,7 @@
       cam.zoom = CONFIG.endZoomZ;
       cam.tiltX = 0;
       cam.rotZ = 0;
+      cam.posZ = 0;
     });
 
     restart();
