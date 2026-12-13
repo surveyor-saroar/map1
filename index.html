@@ -3,34 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hybrid Map with Place Names & Two-Point Canal Path</title>
+  <title>OpenStreetMap Place Labels & Canal Path</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
       width: 100%; height: 100%;
-      background: #070d16; overflow: hidden;
+      background: #0b1220; overflow: hidden;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #070d16; }
-    #satCanvas, #labelCanvas, #geoCanvas {
+    #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #0b1220; }
+    #osmCanvas, #geoCanvas {
       position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
     }
-    #satCanvas { z-index: 1; }
-    #labelCanvas { z-index: 2; pointer-events: none; }
-    #geoCanvas { z-index: 3; pointer-events: none; }
+    #osmCanvas { z-index: 1; }
+    #geoCanvas { z-index: 2; pointer-events: none; }
 
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 20; display: flex; gap: 8px; }
     .btn {
-      background: rgba(15, 23, 42, 0.92); color: #f1f5f9;
-      border: 1px solid rgba(0, 245, 212, 0.35); padding: 7px 13px;
+      background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+      border: 1px solid rgba(0, 245, 212, 0.4); padding: 7px 13px;
       border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .btn:hover { background: rgba(0, 245, 212, 0.16); }
+    .btn:hover { background: rgba(0, 245, 212, 0.18); }
 
     .bottom-bar {
       position: fixed; bottom: 14px; left: 14px; z-index: 20;
       background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
-      border: 1px solid rgba(0, 245, 212, 0.3); padding: 8px 13px;
+      border: 1px solid rgba(0, 245, 212, 0.35); padding: 8px 13px;
       border-radius: 7px; font-size: 12px; line-height: 1.45;
     }
   </style>
@@ -41,11 +40,10 @@
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">হাইব্রিড ম্যাপ ও দুটি পয়েন্টের পাথ প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">OpenStreetMap ও খালের পাথ প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
-    <canvas id="satCanvas"></canvas>
-    <canvas id="labelCanvas"></canvas>
+    <canvas id="osmCanvas"></canvas>
     <canvas id="geoCanvas"></canvas>
   </div>
 
@@ -74,19 +72,14 @@
     const CONFIG = {
       durationSec: 5.5,
       tileSize: 256,
-      // হাইব্রিড লেয়ার: স্যাটেলাইট ইমেজারি + স্থানের নাম ও বাউন্ডারি রেফারেন্স ওভারলে
-      imageryTemplate:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      referenceTemplate:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      thinLineColor: '#00f5d4',
-      thinLineWidth: 1.6
+      // OpenStreetMap স্ট্যান্ডার্ড টাইল (স্থানের নাম, রাস্তা, বাজার ও এলাকার লেবেলসহ)
+      osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      thinLineColor: '#00c2a8',
+      thinLineWidth: 1.8
     };
 
-    const satCanvas = document.getElementById('satCanvas');
-    const satCtx = satCanvas.getContext('2d');
-    const labelCanvas = document.getElementById('labelCanvas');
-    const labelCtx = labelCanvas.getContext('2d');
+    const osmCanvas = document.getElementById('osmCanvas');
+    const osmCtx = osmCanvas.getContext('2d');
     const geoCanvas = document.getElementById('geoCanvas');
     const geoCtx = geoCanvas.getContext('2d');
     const statusText = document.getElementById('statusText');
@@ -95,25 +88,25 @@
     function resize() {
       w = Math.max(1, window.innerWidth);
       h = Math.max(1, window.innerHeight);
-      satCanvas.width = w; satCanvas.height = h;
-      labelCanvas.width = w; labelCanvas.height = h;
+      osmCanvas.width = w; osmCanvas.height = h;
       geoCanvas.width = w; geoCanvas.height = h;
     }
     window.addEventListener('resize', resize);
     resize();
 
-    const imageryCache = new Map();
-    const referenceCache = new Map();
+    const osmCache = new Map();
 
-    function fetchTileFromCache(cache, template, z, y, x) {
-      const key = `${z}/${y}/${x}`;
-      if (cache.has(key)) return cache.get(key);
-      const entry = { img: new Image(), loaded: false, failed: false };
+    function fetchOsmTile(z, x, y) {
+      const key = `${z}/${x}/${y}`;
+      if (osmCache.has(key)) return osmCache.get(key);
+      const entry = { img: new Image(), loaded: false };
       entry.img.crossOrigin = 'anonymous';
       entry.img.onload = () => { entry.loaded = true; };
-      entry.img.onerror = () => { entry.failed = true; };
-      entry.img.src = template.replace('{z}', z).replace('{y}', y).replace('{x}', x);
-      cache.set(key, entry);
+      entry.img.src = CONFIG.osmTemplate
+        .replace('{z}', z)
+        .replace('{x}', x)
+        .replace('{y}', y);
+      osmCache.set(key, entry);
       return entry;
     }
 
@@ -194,13 +187,12 @@
       return { x: w / 2 + (pt.x - c.x), y: h / 2 + (pt.y - c.y) };
     }
 
-    function drawHybridTiles() {
+    function drawOsmTiles() {
       const ts = CONFIG.tileSize;
-      satCtx.fillStyle = '#070d16';
-      satCtx.fillRect(0, 0, w, h);
-      labelCtx.clearRect(0, 0, w, h);
+      osmCtx.fillStyle = '#0b1220';
+      osmCtx.fillRect(0, 0, w, h);
 
-      const z = Math.max(1, Math.min(18, Math.round(cam.zoom)));
+      const z = Math.max(1, Math.min(19, Math.round(cam.zoom)));
       const factor = Math.pow(2, cam.zoom - z);
       const centerZ = toWorldPx(cam.lat, cam.lng, z);
       const halfW = w / 2 / factor, halfH = h / 2 / factor;
@@ -218,9 +210,9 @@
           const dy = h / 2 + (ty * ts - centerZ.y) * factor;
           const size = ts * factor + 0.6;
 
-          const satTile = fetchTileFromCache(imageryCache, CONFIG.imageryTemplate, z, ty, wx);
-          if (satTile.loaded) {
-            satCtx.drawImage(satTile.img, dx, dy, size, size);
+          const tile = fetchOsmTile(z, wx, ty);
+          if (tile.loaded) {
+            osmCtx.drawImage(tile.img, dx, dy, size, size);
           } else {
             let fallbackDrawn = false;
             for (let pz = z - 1; pz >= Math.max(1, z - 4); pz--) {
@@ -229,12 +221,12 @@
               const py = Math.floor(ty / pFactor);
               const pTotalX = Math.pow(2, pz);
               const pWx = ((px % pTotalX) + pTotalX) % pTotalX;
-              const pTile = imageryCache.get(`${pz}/${py}/${pWx}`);
+              const pTile = osmCache.get(`${pz}/${pWx}/${py}`);
               if (pTile && pTile.loaded) {
                 const subX = (wx % pFactor) / pFactor;
                 const subY = (ty % pFactor) / pFactor;
                 const sSize = pTile.img.naturalWidth / pFactor;
-                satCtx.drawImage(
+                osmCtx.drawImage(
                   pTile.img,
                   subX * pTile.img.naturalWidth,
                   subY * pTile.img.naturalHeight,
@@ -250,14 +242,9 @@
               }
             }
             if (!fallbackDrawn) {
-              satCtx.fillStyle = '#0b1522';
-              satCtx.fillRect(dx, dy, size, size);
+              osmCtx.fillStyle = '#111c2e';
+              osmCtx.fillRect(dx, dy, size, size);
             }
-          }
-
-          const refTile = fetchTileFromCache(referenceCache, CONFIG.referenceTemplate, z, ty, wx);
-          if (refTile.loaded) {
-            labelCtx.drawImage(refTile.img, dx, dy, size, size);
           }
         }
       }
@@ -272,7 +259,7 @@
       geoCtx.font = '600 11.5px system-ui, sans-serif';
       const pad = 7, tw = geoCtx.measureText(text).width;
       const bx = s.x + 8, by = s.y - 21;
-      geoCtx.fillStyle = 'rgba(15, 23, 42, 0.9)'; geoCtx.fillRect(bx, by, tw + pad * 2, 19);
+      geoCtx.fillStyle = 'rgba(15, 23, 42, 0.92)'; geoCtx.fillRect(bx, by, tw + pad * 2, 19);
       geoCtx.strokeStyle = color; geoCtx.lineWidth = 1; geoCtx.strokeRect(bx, by, tw + pad * 2, 19);
       geoCtx.fillStyle = '#f8fafc'; geoCtx.fillText(text, bx + pad, by + 13.5);
       geoCtx.restore();
@@ -281,7 +268,7 @@
     let trimRatio = 0;
 
     function render() {
-      drawHybridTiles();
+      drawOsmTiles();
       geoCtx.clearRect(0, 0, w, h);
 
       if (canalBendPath.length > 1 && trimRatio > 0) {
@@ -299,8 +286,8 @@
         geoCtx.lineWidth = CONFIG.thinLineWidth;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
-        geoCtx.shadowColor = 'rgba(0, 245, 212, 0.85)';
-        geoCtx.shadowBlur = 4;
+        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.55)';
+        geoCtx.shadowBlur = 3;
 
         geoCtx.beginPath();
         geoCtx.moveTo(scr[0].x, scr[0].y);
@@ -321,9 +308,9 @@
         geoCtx.restore();
       }
 
-      drawPin(POINT_1, '#00f5d4', '১ম পয়েন্ট');
+      drawPin(POINT_1, '#00c2a8', '১ম পয়েন্ট');
       if (trimRatio >= 0.98) {
-        drawPin(POINT_2, '#ffd400', '২য় পয়েন্ট');
+        drawPin(POINT_2, '#eab308', '২য় পয়েন্ট');
       }
     }
 
@@ -342,7 +329,7 @@
       render();
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `হাইব্রিড ম্যাপ | বাঁক: ${VIA_POINTS.length} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `OpenStreetMap | বাঁক: ${VIA_POINTS.length} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
       requestAnimationFrame(loop);
     }
 
