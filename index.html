@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chandina Border & Kalakhal Trim</title>
+  <title>Chandina Border & Kalakhal Placement</title>
   <style>
     * {
       margin: 0;
@@ -85,11 +85,11 @@
 </head>
 <body>
   <div class="top-bar">
-    <button class="btn" id="replayBtn">আবার চালান</button>
-    <button class="btn" id="fitBtn">সম্পূর্ণ ট্রিম</button>
+    <button class="btn" id="resetViewBtn">ভিউ রিসেট</button>
+    <button class="btn" id="fitKalakhalBtn">কালাখাল ফোকাস</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">চান্দিনা বর্ডার ও কালাখাল ট্রিম লোড হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">chandina.geojson ও kalakhal.geojson লোড হচ্ছে...</div>
 
   <div id="stage">
     <canvas id="satCanvas"></canvas>
@@ -98,7 +98,6 @@
 
   <script>
     const CONFIG = {
-      durationSec: 7.0,
       tileSize: 256,
       tileTemplate:
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -106,13 +105,12 @@
         chandina: './chandina.geojson',
         kalakhal: './kalakhal.geojson'
       },
-      defaultCenter: { lat: 23.475, lng: 90.988, zoom: 12.6 },
-      targetZoom: 13.8,
+      fallbackCenter: { lat: 23.475, lng: 90.988, zoom: 12.8 },
       borderStyle: {
         color: '#ffffff',
         width: 1.25
       },
-      trimStyle: {
+      kalakhalStyle: {
         color: '#ffd400',
         width: 2.2
       }
@@ -168,105 +166,133 @@
     }
 
     let chandinaRings = [];
-    let kalakhalPts = [];
-    let khalCenter = { ...CONFIG.defaultCenter };
+    let kalakhalSegments = []; // প্রতিটি আলাদা লাইন সেগমেন্ট: [{ lat, lng }, ...]
+    let viewCenter = { ...CONFIG.fallbackCenter };
+    let kalakhalFocus = { lat: CONFIG.fallbackCenter.lat, lng: CONFIG.fallbackCenter.lng, zoom: 13.8 };
 
-    function parseRings(geojson) {
+    function isCoordPair(val) {
+      return (
+        Array.isArray(val) &&
+        val.length >= 2 &&
+        typeof val[0] === 'number' &&
+        typeof val[1] === 'number'
+      );
+    }
+
+    function parsePolygonRings(geojson) {
       const rings = [];
-      function walk(geom) {
+      function walkGeom(geom) {
         if (!geom) return;
-        if (geom.type === 'Polygon' && geom.coordinates[0]) {
-          rings.push(geom.coordinates[0]);
-        } else if (geom.type === 'MultiPolygon') {
-          geom.coordinates.forEach((poly) => {
-            if (poly[0]) rings.push(poly[0]);
+        if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+          geom.coordinates.forEach((ring) => {
+            if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
           });
+        } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+          geom.coordinates.forEach((poly) => {
+            if (Array.isArray(poly)) {
+              poly.forEach((ring) => {
+                if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
+              });
+            }
+          });
+        } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
+          geom.geometries.forEach(walkGeom);
         }
       }
-      if (geojson.type === 'FeatureCollection') {
-        geojson.features.forEach((f) => walk(f.geometry));
+
+      if (!geojson) return rings;
+      if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
+        geojson.features.forEach((f) => f && walkGeom(f.geometry));
       } else if (geojson.type === 'Feature') {
-        walk(geojson.geometry);
+        walkGeom(geojson.geometry);
       } else {
-        walk(geojson);
+        walkGeom(geojson);
       }
       return rings;
     }
 
-    function insideChandina(pt) {
-      if (!chandinaRings.length) return true;
-      const x = pt.lng;
-      const y = pt.lat;
-      for (const ring of chandinaRings) {
-        let inside = false;
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const xi = ring[i][0], yi = ring[i][1];
-          const xj = ring[j][0], yj = ring[j][1];
-          const hit =
-            yi > y !== yj > y &&
-            x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-12) + xi;
-          if (hit) inside = !inside;
+    // প্রতিটি LineString / MultiLineString সেগমেন্ট আলাদা রেখে পার্স করা
+    function parseKalakhalSegments(geojson) {
+      const segments = [];
+
+      function pushLineCoords(coordArray) {
+        if (!Array.isArray(coordArray)) return;
+        const seg = [];
+        coordArray.forEach((c) => {
+          if (isCoordPair(c)) {
+            seg.push({ lat: c[1], lng: c[0] });
+          }
+        });
+        if (seg.length > 1) {
+          segments.push(seg);
         }
-        if (inside) return true;
       }
-      return false;
+
+      function walkGeom(geom) {
+        if (!geom) return;
+        if (geom.type === 'LineString') {
+          pushLineCoords(geom.coordinates);
+        } else if (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {
+          geom.coordinates.forEach(pushLineCoords);
+        } else if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+          geom.coordinates.forEach(pushLineCoords);
+        } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+          geom.coordinates.forEach((poly) => {
+            if (Array.isArray(poly)) poly.forEach(pushLineCoords);
+          });
+        } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
+          geom.geometries.forEach(walkGeom);
+        }
+      }
+
+      if (!geojson) return segments;
+      if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
+        geojson.features.forEach((f) => f && walkGeom(f.geometry));
+      } else if (geojson.type === 'Feature') {
+        walkGeom(geojson.geometry);
+      } else {
+        walkGeom(geojson);
+      }
+      return segments;
     }
 
-    function borderCut(insideP, outsideP) {
-      let a = insideP;
-      let b = outsideP;
-      for (let i = 0; i < 24; i++) {
-        const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
-        if (insideChandina(mid)) a = mid;
-        else b = mid;
-      }
-      return a;
-    }
+    function computeBoundsAndCenters() {
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
 
-    function parseKalakhal(geojson) {
-      const rawPts = [];
-      function walkCoords(coords) {
-        if (!Array.isArray(coords)) return;
-        if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-          rawPts.push({ lat: coords[1], lng: coords[0] });
-          return;
-        }
-        coords.forEach(walkCoords);
-      }
-
-      if (geojson.type === 'FeatureCollection') {
-        geojson.features.forEach((f) => {
-          if (f.geometry) walkCoords(f.geometry.coordinates);
+      chandinaRings.forEach((ring) => {
+        ring.forEach((c) => {
+          if (!isCoordPair(c)) return;
+          const lng = c[0], lat = c[1];
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+          if (lng < minLng) minLng = lng;
+          if (lng > maxLng) maxLng = lng;
         });
-      } else if (geojson.type === 'Feature' && geojson.geometry) {
-        walkCoords(geojson.geometry.coordinates);
-      } else if (geojson.coordinates) {
-        walkCoords(geojson.coordinates);
+      });
+
+      if (Number.isFinite(minLat)) {
+        viewCenter = {
+          lat: (minLat + maxLat) / 2,
+          lng: (minLng + maxLng) / 2,
+          zoom: 12.6
+        };
       }
 
-      // চান্দিনা বর্ডারের ভেতরে ট্রিম লাইন সীমাবদ্ধ রাখা
-      const clipped = [];
-      for (let i = 0; i < rawPts.length; i++) {
-        const pt = rawPts[i];
-        if (insideChandina(pt)) {
-          clipped.push(pt);
-        } else if (clipped.length > 0) {
-          clipped.push(borderCut(clipped[clipped.length - 1], pt));
-          break;
-        }
-      }
-
-      kalakhalPts = clipped.length > 1 ? clipped : rawPts;
-
-      if (kalakhalPts.length > 0) {
-        let sLat = 0, sLng = 0;
-        kalakhalPts.forEach((p) => {
-          sLat += p.lat;
-          sLng += p.lng;
+      let kMinLat = Infinity, kMaxLat = -Infinity, kMinLng = Infinity, kMaxLng = -Infinity;
+      kalakhalSegments.forEach((seg) => {
+        seg.forEach((pt) => {
+          if (pt.lat < kMinLat) kMinLat = pt.lat;
+          if (pt.lat > kMaxLat) kMaxLat = pt.lat;
+          if (pt.lng < kMinLng) kMinLng = pt.lng;
+          if (pt.lng > kMaxLng) kMaxLng = pt.lng;
         });
-        khalCenter = {
-          lat: sLat / kalakhalPts.length,
-          lng: sLng / kalakhalPts.length
+      });
+
+      if (Number.isFinite(kMinLat)) {
+        kalakhalFocus = {
+          lat: (kMinLat + kMaxLat) / 2,
+          lng: (kMinLng + kMaxLng) / 2,
+          zoom: 14.0
         };
       }
     }
@@ -276,51 +302,29 @@
         fetch(CONFIG.files.chandina).catch(() => null),
         fetch(CONFIG.files.kalakhal).catch(() => null)
       ]);
+
       if (cRes && cRes.ok) {
-        chandinaRings = parseRings(await cRes.json());
+        chandinaRings = parsePolygonRings(await cRes.json());
       }
       if (kRes && kRes.ok) {
-        parseKalakhal(await kRes.json());
+        kalakhalSegments = parseKalakhalSegments(await kRes.json());
       }
+
+      computeBoundsAndCenters();
+      cam.lat = viewCenter.lat;
+      cam.lng = viewCenter.lng;
+      cam.zoom = viewCenter.zoom;
     }
 
-    const viewState = {
-      lat: CONFIG.defaultCenter.lat,
-      lng: CONFIG.defaultCenter.lng,
-      zoom: CONFIG.defaultCenter.zoom,
-      trim: 0
+    const cam = {
+      lat: CONFIG.fallbackCenter.lat,
+      lng: CONFIG.fallbackCenter.lng,
+      zoom: CONFIG.fallbackCenter.zoom
     };
 
-    function ease(t) {
-      const x = Math.max(0, Math.min(1, t));
-      return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-    }
-
-    function getPointAlongTrim(ratio) {
-      if (!kalakhalPts.length) return khalCenter;
-      if (kalakhalPts.length === 1) return kalakhalPts[0];
-      const idx = Math.min(
-        kalakhalPts.length - 1,
-        Math.floor(Math.max(0, Math.min(1, ratio)) * (kalakhalPts.length - 1))
-      );
-      return kalakhalPts[idx];
-    }
-
-    function updateFrameState(p) {
-      const e = ease(p);
-      viewState.trim = e;
-
-      const startPt = kalakhalPts[0] || CONFIG.defaultCenter;
-      const followPt = getPointAlongTrim(e);
-
-      viewState.lat = startPt.lat + (followPt.lat - startPt.lat) * 0.65 + (khalCenter.lat - startPt.lat) * 0.35 * e;
-      viewState.lng = startPt.lng + (followPt.lng - startPt.lng) * 0.65 + (khalCenter.lng - startPt.lng) * 0.35 * e;
-      viewState.zoom = CONFIG.defaultCenter.zoom + (CONFIG.targetZoom - CONFIG.defaultCenter.zoom) * Math.sin(e * Math.PI);
-    }
-
     function toScreen(lat, lng) {
-      const c = toWorldPx(viewState.lat, viewState.lng, viewState.zoom);
-      const pt = toWorldPx(lat, lng, viewState.zoom);
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const pt = toWorldPx(lat, lng, cam.zoom);
       return {
         x: w / 2 + (pt.x - c.x),
         y: h / 2 + (pt.y - c.y)
@@ -332,9 +336,9 @@
       satCtx.fillStyle = '#070d16';
       satCtx.fillRect(0, 0, w, h);
 
-      const z = Math.max(1, Math.min(18, Math.round(viewState.zoom)));
-      const factor = Math.pow(2, viewState.zoom - z);
-      const centerZ = toWorldPx(viewState.lat, viewState.lng, z);
+      const z = Math.max(1, Math.min(18, Math.round(cam.zoom)));
+      const factor = Math.pow(2, cam.zoom - z);
+      const centerZ = toWorldPx(cam.lat, cam.lng, z);
 
       const halfW = w / 2 / factor;
       const halfH = h / 2 / factor;
@@ -376,6 +380,7 @@
           if (!ring.length) return;
           geoCtx.beginPath();
           ring.forEach((c, idx) => {
+            if (!isCoordPair(c)) return;
             const p = toScreen(c[1], c[0]);
             if (idx === 0) geoCtx.moveTo(p.x, p.y);
             else geoCtx.lineTo(p.x, p.y);
@@ -386,75 +391,49 @@
         geoCtx.restore();
       }
 
-      // কালাখাল ট্রিম লাইন (একটিমাত্র ট্রিম লাইন)
-      if (kalakhalPts.length > 1 && viewState.trim > 0) {
-        const pts = kalakhalPts.map((p) => toScreen(p.lat, p.lng));
-        let totalLen = 0;
-        const cum = [0];
-        for (let i = 1; i < pts.length; i++) {
-          totalLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-          cum.push(totalLen);
-        }
-        const targetLen = totalLen * viewState.trim;
-
+      // kalakhal.geojson লাইন (ট্রিম ছাড়া সম্পূর্ণ সঠিক অবস্থানে)
+      if (kalakhalSegments.length > 0) {
         geoCtx.save();
-        geoCtx.strokeStyle = CONFIG.trimStyle.color;
-        geoCtx.lineWidth = CONFIG.trimStyle.width;
+        geoCtx.strokeStyle = CONFIG.kalakhalStyle.color;
+        geoCtx.lineWidth = CONFIG.kalakhalStyle.width;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
-        geoCtx.beginPath();
-        geoCtx.moveTo(pts[0].x, pts[0].y);
 
-        for (let i = 1; i < pts.length; i++) {
-          if (cum[i] <= targetLen) {
-            geoCtx.lineTo(pts[i].x, pts[i].y);
-          } else {
-            const seg = cum[i] - cum[i - 1] || 1;
-            const f = (targetLen - cum[i - 1]) / seg;
-            geoCtx.lineTo(
-              pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f,
-              pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f
-            );
-            break;
-          }
-        }
-        geoCtx.stroke();
+        kalakhalSegments.forEach((seg) => {
+          if (seg.length < 2) return;
+          geoCtx.beginPath();
+          seg.forEach((pt, idx) => {
+            const p = toScreen(pt.lat, pt.lng);
+            if (idx === 0) geoCtx.moveTo(p.x, p.y);
+            else geoCtx.lineTo(p.x, p.y);
+          });
+          geoCtx.stroke();
+        });
         geoCtx.restore();
       }
+
+      statusText.textContent =
+        `চান্দিনা বর্ডার ও কালাখাল প্লেসমেন্ট | সেগমেন্ট: ${kalakhalSegments.length}`;
     }
 
-    let elapsed = 0;
-    let lastTime = null;
-
-    function resetRun() {
-      elapsed = 0;
-      lastTime = null;
-    }
-
-    function loop(now) {
-      if (lastTime === null) lastTime = now;
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
-
-      elapsed = Math.min(CONFIG.durationSec, elapsed + dt);
-      const p = elapsed / CONFIG.durationSec;
-
-      updateFrameState(p);
+    function loop() {
       drawOverlay();
-
-      statusText.textContent = `চান্দিনা বর্ডার ও কালাখাল ট্রিম | ${elapsed.toFixed(1)}s / ${CONFIG.durationSec.toFixed(1)}s`;
       requestAnimationFrame(loop);
     }
 
-    document.getElementById('replayBtn').addEventListener('click', resetRun);
-    document.getElementById('fitBtn').addEventListener('click', () => {
-      elapsed = CONFIG.durationSec;
-      updateFrameState(1);
-      drawOverlay();
+    document.getElementById('resetViewBtn').addEventListener('click', () => {
+      cam.lat = viewCenter.lat;
+      cam.lng = viewCenter.lng;
+      cam.zoom = viewCenter.zoom;
+    });
+
+    document.getElementById('fitKalakhalBtn').addEventListener('click', () => {
+      cam.lat = kalakhalFocus.lat;
+      cam.lng = kalakhalFocus.lng;
+      cam.zoom = kalakhalFocus.zoom;
     });
 
     loadGeoData().then(() => {
-      resetRun();
       requestAnimationFrame(loop);
     });
   </script>
