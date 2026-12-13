@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chandina Border & Kalakhal Placement</title>
+  <title>Canal Path Finder & Thin Line Trim</title>
   <style>
     * {
       margin: 0;
@@ -36,14 +36,8 @@
       display: block;
     }
 
-    #satCanvas {
-      z-index: 1;
-    }
-
-    #geoCanvas {
-      z-index: 2;
-      pointer-events: none;
-    }
+    #satCanvas { z-index: 1; }
+    #geoCanvas { z-index: 2; pointer-events: none; }
 
     .top-bar {
       position: fixed;
@@ -55,10 +49,10 @@
     }
 
     .btn {
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #f1f5f9;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      padding: 7px 12px;
+      border: 1px solid rgba(0, 245, 212, 0.35);
+      padding: 7px 13px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 600;
@@ -66,7 +60,7 @@
     }
 
     .btn:hover {
-      border-color: #ffd400;
+      background: rgba(0, 245, 212, 0.16);
     }
 
     .bottom-bar {
@@ -74,22 +68,23 @@
       bottom: 14px;
       left: 14px;
       z-index: 20;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #e2e8f0;
-      border: 1px solid rgba(255, 212, 0, 0.28);
-      padding: 7px 12px;
+      border: 1px solid rgba(0, 245, 212, 0.3);
+      padding: 8px 13px;
       border-radius: 7px;
       font-size: 12px;
+      line-height: 1.45;
     }
   </style>
 </head>
 <body>
   <div class="top-bar">
-    <button class="btn" id="resetViewBtn">ভিউ রিসেট</button>
-    <button class="btn" id="fitKalakhalBtn">কালাখাল ফোকাস</button>
+    <button class="btn" id="replayBtn">আবার ট্রিম চালান</button>
+    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">chandina.geojson ও kalakhal.geojson লোড হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">খালের সঠিক পথ অনুসন্ধান করা হচ্ছে...</div>
 
   <div id="stage">
     <canvas id="satCanvas"></canvas>
@@ -97,23 +92,31 @@
   </div>
 
   <script>
+    function dmsToDecimal(deg, min, sec, dir) {
+      let val = deg + min / 60 + sec / 3600;
+      if (dir === 'S' || dir === 'W') val = -val;
+      return val;
+    }
+
+    // আপনার দেওয়া দুটি কোঅর্ডিনেট
+    const POINT_1 = {
+      lat: dmsToDecimal(23, 24, 4.89, 'N'),   // 23.4013583
+      lng: dmsToDecimal(90, 58, 11.76, 'E')   // 90.9699333
+    };
+
+    const POINT_2 = {
+      lat: dmsToDecimal(23, 23, 58.24, 'N'),  // 23.3995111
+      lng: dmsToDecimal(90, 57, 51.90, 'E')   // 90.9644167
+    };
+
     const CONFIG = {
+      durationSec: 5.5,
       tileSize: 256,
       tileTemplate:
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      files: {
-        chandina: './chandina.geojson',
-        kalakhal: './kalakhal.geojson'
-      },
-      fallbackCenter: { lat: 23.475, lng: 90.988, zoom: 12.8 },
-      borderStyle: {
-        color: '#ffffff',
-        width: 1.25
-      },
-      kalakhalStyle: {
-        color: '#ffd400',
-        width: 2.2
-      }
+      chandinaFile: './chandina.geojson',
+      thinLineColor: '#00f5d4',
+      thinLineWidth: 1.6
     };
 
     const satCanvas = document.getElementById('satCanvas');
@@ -122,9 +125,7 @@
     const geoCtx = geoCanvas.getContext('2d');
     const statusText = document.getElementById('statusText');
 
-    let w = 0;
-    let h = 0;
-
+    let w = 0, h = 0;
     function resize() {
       w = Math.max(1, window.innerWidth);
       h = Math.max(1, window.innerHeight);
@@ -133,20 +134,16 @@
       geoCanvas.width = w;
       geoCanvas.height = h;
     }
-
     window.addEventListener('resize', resize);
     resize();
 
     const tileCache = new Map();
-
     function fetchTile(z, y, x) {
       const key = `${z}/${y}/${x}`;
       if (tileCache.has(key)) return tileCache.get(key);
       const entry = { img: new Image(), loaded: false };
       entry.img.crossOrigin = 'anonymous';
-      entry.img.onload = () => {
-        entry.loaded = true;
-      };
+      entry.img.onload = () => { entry.loaded = true; };
       entry.img.src = CONFIG.tileTemplate
         .replace('{z}', z)
         .replace('{y}', y)
@@ -165,161 +162,205 @@
       return { x, y };
     }
 
-    let chandinaRings = [];
-    let kalakhalSegments = []; // প্রতিটি আলাদা লাইন সেগমেন্ট: [{ lat, lng }, ...]
-    let viewCenter = { ...CONFIG.fallbackCenter };
-    let kalakhalFocus = { lat: CONFIG.fallbackCenter.lat, lng: CONFIG.fallbackCenter.lng, zoom: 13.8 };
-
-    function isCoordPair(val) {
-      return (
-        Array.isArray(val) &&
-        val.length >= 2 &&
-        typeof val[0] === 'number' &&
-        typeof val[1] === 'number'
-      );
+    function distSq(a, b) {
+      const dLat = a.lat - b.lat;
+      const dLng = a.lng - b.lng;
+      return dLat * dLat + dLng * dLng;
     }
 
-    function parsePolygonRings(geojson) {
-      const rings = [];
-      function walkGeom(geom) {
-        if (!geom) return;
-        if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
-          geom.coordinates.forEach((ring) => {
-            if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
-          });
-        } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
-          geom.coordinates.forEach((poly) => {
-            if (Array.isArray(poly)) {
-              poly.forEach((ring) => {
-                if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
-              });
-            }
-          });
-        } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
-          geom.geometries.forEach(walkGeom);
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const lat1 = (a.lat * Math.PI) / 180;
+      const lat2 = (b.lat * Math.PI) / 180;
+      const s =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    // পলিলাইনের ওপর কোনো পয়েন্টের লম্ব-প্রজেকশন বের করা
+    function projectOnLine(pts, target) {
+      let best = { segIndex: 0, t: 0, point: pts[0], d2: Infinity };
+      for (let i = 0; i < pts.length - 1; i++) {
+        const A = pts[i];
+        const B = pts[i + 1];
+        const dx = B.lng - A.lng;
+        const dy = B.lat - A.lat;
+        const len2 = dx * dx + dy * dy;
+        let t = 0;
+        if (len2 > 0) {
+          t = ((target.lng - A.lng) * dx + (target.lat - A.lat) * dy) / len2;
+          t = Math.max(0, Math.min(1, t));
+        }
+        const proj = { lat: A.lat + dy * t, lng: A.lng + dx * t };
+        const d2 = distSq(proj, target);
+        if (d2 < best.d2) {
+          best = { segIndex: i, t, point: proj, d2 };
         }
       }
-
-      if (!geojson) return rings;
-      if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
-        geojson.features.forEach((f) => f && walkGeom(f.geometry));
-      } else if (geojson.type === 'Feature') {
-        walkGeom(geojson.geometry);
-      } else {
-        walkGeom(geojson);
-      }
-      return rings;
+      return best;
     }
 
-    // প্রতিটি LineString / MultiLineString সেগমেন্ট আলাদা রেখে পার্স করা
-    function parseKalakhalSegments(geojson) {
-      const segments = [];
+    // খালের লাইনের অংশটুকু ১ম পয়েন্ট থেকে ২য় পয়েন্ট পর্যন্ত কাটা
+    function sliceCanalPath(canalPts, p1, p2) {
+      if (!canalPts || canalPts.length < 2) return [p1, p2];
+      const pr1 = projectOnLine(canalPts, p1);
+      const pr2 = projectOnLine(canalPts, p2);
+      const pos1 = pr1.segIndex + pr1.t;
+      const pos2 = pr2.segIndex + pr2.t;
 
-      function pushLineCoords(coordArray) {
-        if (!Array.isArray(coordArray)) return;
-        const seg = [];
-        coordArray.forEach((c) => {
-          if (isCoordPair(c)) {
-            seg.push({ lat: c[1], lng: c[0] });
+      const out = [];
+      if (pos1 <= pos2) {
+        out.push(pr1.point);
+        for (let i = pr1.segIndex + 1; i <= pr2.segIndex; i++) out.push(canalPts[i]);
+        out.push(pr2.point);
+      } else {
+        out.push(pr1.point);
+        for (let i = pr1.segIndex; i >= pr2.segIndex + 1; i--) out.push(canalPts[i]);
+        out.push(pr2.point);
+      }
+      return out.length >= 2 ? out : [p1, p2];
+    }
+
+    // সংযুক্ত খাল সেগমেন্টগুলো জোড়া দিয়ে পূর্ণ খাল পথ তৈরি করা
+    function mergeConnectedWays(ways) {
+      if (!ways.length) return [];
+      const unused = ways.map((w) => [...w]);
+      const merged = [unused.shift()];
+      const tol = 0.00018; // ~20 মিটার সংযোগ সহনশীলতা
+
+      let changed = true;
+      while (changed && unused.length > 0) {
+        changed = false;
+        const current = merged[0];
+        const head = current[0];
+        const tail = current[current.length - 1];
+
+        for (let i = 0; i < unused.length; i++) {
+          const cand = unused[i];
+          const cHead = cand[0];
+          const cTail = cand[cand.length - 1];
+
+          if (Math.hypot(tail.lat - cHead.lat, tail.lng - cHead.lng) < tol) {
+            current.push(...cand.slice(1));
+            unused.splice(i, 1);
+            changed = true;
+            break;
+          } else if (Math.hypot(tail.lat - cTail.lat, tail.lng - cTail.lng) < tol) {
+            current.push(...cand.reverse().slice(1));
+            unused.splice(i, 1);
+            changed = true;
+            break;
+          } else if (Math.hypot(head.lat - cTail.lat, head.lng - cTail.lng) < tol) {
+            current.unshift(...cand.slice(0, -1));
+            unused.splice(i, 1);
+            changed = true;
+            break;
+          } else if (Math.hypot(head.lat - cHead.lat, head.lng - cHead.lng) < tol) {
+            current.unshift(...cand.reverse().slice(0, -1));
+            unused.splice(i, 1);
+            changed = true;
+            break;
           }
-        });
-        if (seg.length > 1) {
-          segments.push(seg);
         }
       }
+      return [merged[0], ...unused];
+    }
 
-      function walkGeom(geom) {
-        if (!geom) return;
-        if (geom.type === 'LineString') {
-          pushLineCoords(geom.coordinates);
-        } else if (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {
-          geom.coordinates.forEach(pushLineCoords);
-        } else if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
-          geom.coordinates.forEach(pushLineCoords);
-        } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
-          geom.coordinates.forEach((poly) => {
-            if (Array.isArray(poly)) poly.forEach(pushLineCoords);
-          });
-        } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
-          geom.geometries.forEach(walkGeom);
+    // OpenStreetMap Overpass API থেকে দুটি কোঅর্ডিনেটের মধ্যবর্তী আসল খালের পথ খোঁজা
+    async function fetchRealCanalFromOSM(p1, p2) {
+      const pad = 0.006;
+      const south = Math.min(p1.lat, p2.lat) - pad;
+      const north = Math.max(p1.lat, p2.lat) + pad;
+      const west = Math.min(p1.lng, p2.lng) - pad;
+      const east = Math.max(p1.lng, p2.lng) + pad;
+
+      const query = `[out:json][timeout:15];
+        (
+          way["waterway"~"canal|stream|ditch|drain|river"](${south},${west},${north},${east});
+        );
+        out geom;`;
+
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(query)
+      });
+
+      if (!res.ok) throw new Error('Overpass error');
+      const data = await res.json();
+
+      const ways = [];
+      (data.elements || []).forEach((el) => {
+        if (el.type === 'way' && Array.isArray(el.geometry) && el.geometry.length > 1) {
+          ways.push(el.geometry.map((g) => ({ lat: g.lat, lng: g.lon })));
         }
-      }
-
-      if (!geojson) return segments;
-      if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
-        geojson.features.forEach((f) => f && walkGeom(f.geometry));
-      } else if (geojson.type === 'Feature') {
-        walkGeom(geojson.geometry);
-      } else {
-        walkGeom(geojson);
-      }
-      return segments;
-    }
-
-    function computeBoundsAndCenters() {
-      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-
-      chandinaRings.forEach((ring) => {
-        ring.forEach((c) => {
-          if (!isCoordPair(c)) return;
-          const lng = c[0], lat = c[1];
-          if (lat < minLat) minLat = lat;
-          if (lat > maxLat) maxLat = lat;
-          if (lng < minLng) minLng = lng;
-          if (lng > maxLng) maxLng = lng;
-        });
       });
 
-      if (Number.isFinite(minLat)) {
-        viewCenter = {
-          lat: (minLat + maxLat) / 2,
-          lng: (minLng + maxLng) / 2,
-          zoom: 12.6
-        };
-      }
+      const candidatePaths = mergeConnectedWays(ways);
+      let bestPath = null;
+      let bestScore = Infinity;
 
-      let kMinLat = Infinity, kMaxLat = -Infinity, kMinLng = Infinity, kMaxLng = -Infinity;
-      kalakhalSegments.forEach((seg) => {
-        seg.forEach((pt) => {
-          if (pt.lat < kMinLat) kMinLat = pt.lat;
-          if (pt.lat > kMaxLat) kMaxLat = pt.lat;
-          if (pt.lng < kMinLng) kMinLng = pt.lng;
-          if (pt.lng > kMaxLng) kMaxLng = pt.lng;
-        });
+      candidatePaths.forEach((path) => {
+        const d1 = projectOnLine(path, p1).d2;
+        const d2 = projectOnLine(path, p2).d2;
+        if (d1 + d2 < bestScore) {
+          bestScore = d1 + d2;
+          bestPath = path;
+        }
       });
 
-      if (Number.isFinite(kMinLat)) {
-        kalakhalFocus = {
-          lat: (kMinLat + kMaxLat) / 2,
-          lng: (kMinLng + kMaxLng) / 2,
-          zoom: 14.0
-        };
+      if (bestPath && bestScore < 0.00002) {
+        return sliceCanalPath(bestPath, p1, p2);
       }
+      return null;
     }
 
-    async function loadGeoData() {
-      const [cRes, kRes] = await Promise.all([
-        fetch(CONFIG.files.chandina).catch(() => null),
-        fetch(CONFIG.files.kalakhal).catch(() => null)
-      ]);
+    let chandinaRings = [];
+    let canalThinPath = [POINT_1, POINT_2];
+    let pathSourceLabel = 'সরাসরি সংযোগ';
+    let totalMeters = 0;
 
-      if (cRes && cRes.ok) {
-        chandinaRings = parsePolygonRings(await cRes.json());
-      }
-      if (kRes && kRes.ok) {
-        kalakhalSegments = parseKalakhalSegments(await kRes.json());
+    async function loadChandinaOptional() {
+      try {
+        const r = await fetch(CONFIG.chandinaFile);
+        if (!r.ok) return;
+        const g = await r.json();
+        const walk = (geom) => {
+          if (!geom) return;
+          if (geom.type === 'Polygon' && geom.coordinates[0]) chandinaRings.push(geom.coordinates[0]);
+          else if (geom.type === 'MultiPolygon') geom.coordinates.forEach((p) => p[0] && chandinaRings.push(p[0]));
+        };
+        if (g.type === 'FeatureCollection') g.features.forEach((f) => walk(f.geometry));
+        else if (g.type === 'Feature') walk(g.geometry);
+        else walk(g);
+      } catch (e) {}
+    }
+
+    async function init() {
+      await loadChandinaOptional();
+
+      try {
+        const found = await fetchRealCanalFromOSM(POINT_1, POINT_2);
+        if (found && found.length >= 2) {
+          canalThinPath = found;
+          pathSourceLabel = `খালের আসল পথ (${found.length} পয়েন্ট)`;
+        }
+      } catch (e) {
+        // অফলাইন বা সীমাবদ্ধ নেটওয়ার্কে ফলব্যাক
       }
 
-      computeBoundsAndCenters();
-      cam.lat = viewCenter.lat;
-      cam.lng = viewCenter.lng;
-      cam.zoom = viewCenter.zoom;
+      totalMeters = 0;
+      for (let i = 1; i < canalThinPath.length; i++) {
+        totalMeters += haversineMeters(canalThinPath[i - 1], canalThinPath[i]);
+      }
     }
 
     const cam = {
-      lat: CONFIG.fallbackCenter.lat,
-      lng: CONFIG.fallbackCenter.lng,
-      zoom: CONFIG.fallbackCenter.zoom
+      lat: (POINT_1.lat + POINT_2.lat) / 2,
+      lng: (POINT_1.lng + POINT_2.lng) / 2,
+      zoom: 16.3
     };
 
     function toScreen(lat, lng) {
@@ -367,20 +408,48 @@
       }
     }
 
-    function drawOverlay() {
+    function drawPin(pt, color, text) {
+      const s = toScreen(pt.lat, pt.lng);
+      geoCtx.save();
+      geoCtx.fillStyle = color;
+      geoCtx.strokeStyle = '#070d16';
+      geoCtx.lineWidth = 1.5;
+      geoCtx.beginPath();
+      geoCtx.arc(s.x, s.y, 4.2, 0, Math.PI * 2);
+      geoCtx.fill();
+      geoCtx.stroke();
+
+      geoCtx.font = '600 11.5px system-ui, sans-serif';
+      const pad = 7;
+      const tw = geoCtx.measureText(text).width;
+      const bx = s.x + 8;
+      const by = s.y - 21;
+
+      geoCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      geoCtx.fillRect(bx, by, tw + pad * 2, 19);
+      geoCtx.strokeStyle = color;
+      geoCtx.lineWidth = 1;
+      geoCtx.strokeRect(bx, by, tw + pad * 2, 19);
+
+      geoCtx.fillStyle = '#f8fafc';
+      geoCtx.fillText(text, bx + pad, by + 13.5);
+      geoCtx.restore();
+    }
+
+    let trimRatio = 0;
+
+    function render() {
       drawTiles();
       geoCtx.clearRect(0, 0, w, h);
 
-      // চান্দিনা বর্ডার
+      // চান্দিনা বর্ডার (থাকলে)
       if (chandinaRings.length > 0) {
         geoCtx.save();
-        geoCtx.strokeStyle = CONFIG.borderStyle.color;
-        geoCtx.lineWidth = CONFIG.borderStyle.width;
+        geoCtx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        geoCtx.lineWidth = 1.1;
         chandinaRings.forEach((ring) => {
-          if (!ring.length) return;
           geoCtx.beginPath();
           ring.forEach((c, idx) => {
-            if (!isCoordPair(c)) return;
             const p = toScreen(c[1], c[0]);
             if (idx === 0) geoCtx.moveTo(p.x, p.y);
             else geoCtx.lineTo(p.x, p.y);
@@ -391,49 +460,86 @@
         geoCtx.restore();
       }
 
-      // kalakhal.geojson লাইন (ট্রিম ছাড়া সম্পূর্ণ সঠিক অবস্থানে)
-      if (kalakhalSegments.length > 0) {
+      // ১ম পয়েন্ট থেকে ২য় পয়েন্ট পর্যন্ত খালের চিকন লাইন
+      if (canalThinPath.length > 1 && trimRatio > 0) {
+        const scr = canalThinPath.map((p) => toScreen(p.lat, p.lng));
+        let totalPx = 0;
+        const cum = [0];
+        for (let i = 1; i < scr.length; i++) {
+          totalPx += Math.hypot(scr[i].x - scr[i - 1].x, scr[i].y - scr[i - 1].y);
+          cum.push(totalPx);
+        }
+
+        const targetPx = totalPx * Math.max(0, Math.min(1, trimRatio));
+
         geoCtx.save();
-        geoCtx.strokeStyle = CONFIG.kalakhalStyle.color;
-        geoCtx.lineWidth = CONFIG.kalakhalStyle.width;
+        geoCtx.strokeStyle = CONFIG.thinLineColor;
+        geoCtx.lineWidth = CONFIG.thinLineWidth;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
+        geoCtx.shadowColor = 'rgba(0, 245, 212, 0.85)';
+        geoCtx.shadowBlur = 4;
 
-        kalakhalSegments.forEach((seg) => {
-          if (seg.length < 2) return;
-          geoCtx.beginPath();
-          seg.forEach((pt, idx) => {
-            const p = toScreen(pt.lat, pt.lng);
-            if (idx === 0) geoCtx.moveTo(p.x, p.y);
-            else geoCtx.lineTo(p.x, p.y);
-          });
-          geoCtx.stroke();
-        });
+        geoCtx.beginPath();
+        geoCtx.moveTo(scr[0].x, scr[0].y);
+
+        for (let i = 1; i < scr.length; i++) {
+          if (cum[i] <= targetPx) {
+            geoCtx.lineTo(scr[i].x, scr[i].y);
+          } else {
+            const seg = cum[i] - cum[i - 1] || 1;
+            const f = (targetPx - cum[i - 1]) / seg;
+            geoCtx.lineTo(
+              scr[i - 1].x + (scr[i].x - scr[i - 1].x) * f,
+              scr[i - 1].y + (scr[i].y - scr[i - 1].y) * f
+            );
+            break;
+          }
+        }
+        geoCtx.stroke();
         geoCtx.restore();
       }
 
-      statusText.textContent =
-        `চান্দিনা বর্ডার ও কালাখাল প্লেসমেন্ট | সেগমেন্ট: ${kalakhalSegments.length}`;
+      drawPin(canalThinPath[0] || POINT_1, '#00f5d4', '১ম পয়েন্ট');
+      if (trimRatio >= 0.98) {
+        drawPin(canalThinPath[canalThinPath.length - 1] || POINT_2, '#ffd400', '২য় পয়েন্ট');
+      }
     }
 
-    function loop() {
-      drawOverlay();
+    let elapsed = 0;
+    let lastTs = null;
+
+    function restart() {
+      elapsed = 0;
+      lastTs = null;
+      trimRatio = 0;
+    }
+
+    function loop(ts) {
+      if (lastTs === null) lastTs = ts;
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+
+      elapsed = Math.min(CONFIG.durationSec, elapsed + dt);
+      const p = elapsed / CONFIG.durationSec;
+      trimRatio = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+      render();
+
+      const distNow = Math.round(totalMeters * trimRatio);
+      statusText.textContent = `${pathSourceLabel} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+
       requestAnimationFrame(loop);
     }
 
-    document.getElementById('resetViewBtn').addEventListener('click', () => {
-      cam.lat = viewCenter.lat;
-      cam.lng = viewCenter.lng;
-      cam.zoom = viewCenter.zoom;
+    document.getElementById('replayBtn').addEventListener('click', restart);
+    document.getElementById('fullBtn').addEventListener('click', () => {
+      elapsed = CONFIG.durationSec;
+      trimRatio = 1;
     });
 
-    document.getElementById('fitKalakhalBtn').addEventListener('click', () => {
-      cam.lat = kalakhalFocus.lat;
-      cam.lng = kalakhalFocus.lng;
-      cam.zoom = kalakhalFocus.zoom;
-    });
-
-    loadGeoData().then(() => {
+    init().then(() => {
+      restart();
       requestAnimationFrame(loop);
     });
   </script>
