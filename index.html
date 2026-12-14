@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Seamless Full Screen Deep Z-Position & 45° Rotation</title>
+  <title>OpenStreetMap - Target Center Dive (Zoom 12 to 15.5)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -53,12 +53,12 @@
   <div class="top-bar">
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">জুম 16.5 রিসেট</button>
+    <button class="btn" id="resetViewBtn">টার্গেট জুম 15.5</button>
     <button class="btn" id="replayBtn">আবার চালান</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">গভীর Z-Position ও রোটেশন লোড হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">টার্গেট সেন্টার ও Zoom 12 → 15.5 প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -74,7 +74,7 @@
       return val;
     }
 
-    // ১ম পয়েন্ট ও ২য় পয়েন্ট
+    // ১ম পয়েন্ট (শুরু) ও ২য় পয়েন্ট (মূল টার্গেট কোঅর্ডিনেট)
     const POINT_1 = {
       lat: dms(23, 24, 4.89, 'N'),
       lng: dms(90, 58, 11.76, 'E')
@@ -89,19 +89,19 @@
     const VIA_POINTS = [];
 
     const CONFIG = {
-      durationSec: 7.0,
+      durationSec: 6.5,
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      // আরও গভীর Z-Position ও 45° রোটেশন সেটিংস
-      startZoomZ: 14.5,       // শুরুতে Z উচ্চতা
-      endZoomZ: 16.5,         // আরও নিচে নেমে Zoom 16.5 (সর্বোচ্চ 19 পর্যন্ত নেওয়া যায়)
-      maxTiltDeg: 42,         // 42° গভীর 2.5D Z-টিল্ট
-      maxTranslateZ: 140,     // ক্যামেরার দিকে অতিরিক্ত Z-ডেপথ (px)
-      peakRotationDeg: -45    // ডান থেকে বামে ৪৫° ঘুরে আবার ০°-তে ফেরত আসা
+      // জেড পজিশন: শুরু হবে 12 থেকে এবং মূল টার্গেটে 15.5-এ এসে শেষ করবে
+      startZoomZ: 12.0,
+      endZoomZ: 15.5,
+      maxTiltDeg: 36,
+      maxTranslateZ: 120,
+      peakRotationDeg: -45
     };
 
     const stage = document.getElementById('stage');
@@ -119,7 +119,6 @@
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      // গভীর 42° টিল্ট ও 45° রোটেশনেও যেন চারপাশ পুরোপুরি ভরাট থাকে সেজন্য ২.৬x ওভারস্ক্যান
       const overscanSize = Math.ceil(Math.hypot(vw, vh) * 2.6);
       cw = overscanSize;
       ch = overscanSize;
@@ -214,15 +213,16 @@
       totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
     }
 
-    const INITIAL_CENTER = {
-      lat: (POINT_1.lat + POINT_2.lat) / 2,
-      lng: (POINT_1.lng + POINT_2.lng) / 2,
+    // মূল টার্গেট কোঅর্ডিনেট (POINT_2) স্ক্রিনের সেন্টারে থাকবে
+    const TARGET_COORD = {
+      lat: POINT_2.lat,
+      lng: POINT_2.lng,
       zoom: CONFIG.endZoomZ
     };
 
     const cam = {
-      lat: POINT_1.lat,
-      lng: POINT_1.lng,
+      lat: TARGET_COORD.lat,
+      lng: TARGET_COORD.lng,
       zoom: CONFIG.startZoomZ,
       rotZ: 0,
       tiltX: 0,
@@ -307,7 +307,6 @@
       stage.classList.remove('dragging');
     });
 
-    // নির্দিষ্ট একটি জুম লেভেলের টাইল স্তর আঁকার ফাংশন (ব্যাকগ্রাউন্ড লেয়ার হিসেবেও কাজ করে)
     function drawTileLayerAtZoom(zLevel) {
       const ts = CONFIG.tileSize;
       const factor = Math.pow(2, cam.zoom - zLevel);
@@ -333,7 +332,6 @@
           if (tile.loaded) {
             osmCtx.drawImage(tile.img, dx, dy, size, size);
           } else {
-            // লোড না হওয়া পর্যন্ত প্যারেন্ট জুমের লোড হওয়া টাইল থেকে অংশ কেটে দেখানো
             for (let pz = zLevel - 1; pz >= Math.max(1, zLevel - 5); pz--) {
               const pFactor = Math.pow(2, zLevel - pz);
               const px = Math.floor(wx / pFactor);
@@ -365,30 +363,39 @@
     }
 
     function drawOsmTiles() {
-      // OSM ম্যাপের স্বাভাবিক হালকা ব্যাকগ্রাউন্ড রঙ (যাতে কখনো কালো না দেখায়)
       osmCtx.fillStyle = '#e5e3df';
       osmCtx.fillRect(0, 0, cw, ch);
 
       const targetZ = Math.max(1, Math.min(19, Math.round(cam.zoom)));
 
-      // আগে নিচের বেস জুম (targetZ - 1 ও targetZ - 2) এঁকে নেওয়া হয়, যাতে রোটেশন বা জুমে কোনো টাইল ফাঁকা না থাকে
+      // Zoom 12 থেকে 15.5 পর্যন্ত দ্রুত ছুটে আসার সময় যেন কোনো টাইল ফাঁকা না থাকে তাই বেস স্তরগুলো আগে আঁকা হচ্ছে
+      if (targetZ - 3 >= 1) drawTileLayerAtZoom(targetZ - 3);
       if (targetZ - 2 >= 1) drawTileLayerAtZoom(targetZ - 2);
       if (targetZ - 1 >= 1) drawTileLayerAtZoom(targetZ - 1);
       drawTileLayerAtZoom(targetZ);
     }
 
-    function drawPin(pt, color, text) {
+    function drawPin(pt, color, text, isTarget = false) {
       const s = toCanvas(pt.lat, pt.lng);
       geoCtx.save();
       geoCtx.translate(s.x, s.y);
       geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
+
+      if (isTarget) {
+        // টার্গেট সেন্টারে হালকা ফোকাস রিং
+        geoCtx.strokeStyle = color;
+        geoCtx.lineWidth = 1.5;
+        geoCtx.beginPath();
+        geoCtx.arc(0, 0, 10, 0, Math.PI * 2);
+        geoCtx.stroke();
+      }
 
       geoCtx.fillStyle = color; geoCtx.strokeStyle = '#070d16'; geoCtx.lineWidth = 1.5;
       geoCtx.beginPath(); geoCtx.arc(0, 0, 4.6, 0, Math.PI * 2); geoCtx.fill(); geoCtx.stroke();
 
       geoCtx.font = '600 11.5px system-ui, sans-serif';
       const pad = 7, tw = geoCtx.measureText(text).width;
-      const bx = 8, by = -21;
+      const bx = 10, by = -22;
       geoCtx.fillStyle = 'rgba(15, 23, 42, 0.92)'; geoCtx.fillRect(bx, by, tw + pad * 2, 19);
       geoCtx.strokeStyle = color; geoCtx.lineWidth = 1; geoCtx.strokeRect(bx, by, tw + pad * 2, 19);
       geoCtx.fillStyle = '#f8fafc'; geoCtx.fillText(text, bx + pad, by + 13.5);
@@ -398,7 +405,6 @@
     let trimRatio = 0;
 
     function applyCamera3DTransform() {
-      // গভীর 42° টিল্ট ও 45° রোটেশনেও যেন চারপাশ পুরোপুরি ভরাট থাকে সেজন্য পর্যাপ্ত স্কেল + translateZ
       const tiltBoost = 1.18 + (cam.tiltX / CONFIG.maxTiltDeg) * 0.34;
       mapWorld.style.transform =
         `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${tiltBoost.toFixed(3)})`;
@@ -446,10 +452,8 @@
         geoCtx.restore();
       }
 
-      drawPin(POINT_1, '#00bfa5', '১ম পয়েন্ট');
-      if (trimRatio >= 0.98) {
-        drawPin(POINT_2, '#eab308', '২য় পয়েন্ট');
-      }
+      drawPin(POINT_1, '#00bfa5', '১ম পয়েন্ট', false);
+      drawPin(POINT_2, '#eab308', 'মূল টার্গেট (২য় পয়েন্ট)', true);
     }
 
     let elapsed = 0, lastTs = null;
@@ -458,8 +462,9 @@
       lastTs = null;
       trimRatio = 0;
       autoCameraActive = true;
-      cam.lat = POINT_1.lat;
-      cam.lng = POINT_1.lng;
+      // মূল টার্গেট কোঅর্ডিনেট (POINT_2)-কে স্ক্রিনের সেন্টারে লক রেখে ক্যামেরা পেছনে (Zoom 12) নেওয়া
+      cam.lat = TARGET_COORD.lat;
+      cam.lng = TARGET_COORD.lng;
       cam.zoom = CONFIG.startZoomZ;
       cam.rotZ = 0;
       cam.tiltX = 0;
@@ -473,21 +478,20 @@
 
       elapsed = Math.min(CONFIG.durationSec, elapsed + dt);
       const p = elapsed / CONFIG.durationSec;
+
+      // স্মুথ ইজিং কার্ভ (গতি নিয়ে ছুটে এসে টার্গেটে মসৃণভাবে স্থির হওয়া)
       const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       trimRatio = ease;
 
       if (autoCameraActive) {
-        const targetCenter = {
-          lat: (POINT_1.lat + POINT_2.lat) / 2,
-          lng: (POINT_1.lng + POINT_2.lng) / 2
-        };
-        cam.lat = POINT_1.lat + (targetCenter.lat - POINT_1.lat) * ease;
-        cam.lng = POINT_1.lng + (targetCenter.lng - POINT_1.lng) * ease;
+        // মূল টার্গেট কোঅর্ডিনেট সবসময় স্ক্রিনের একদম সেন্টারে থাকবে
+        cam.lat = TARGET_COORD.lat;
+        cam.lng = TARGET_COORD.lng;
 
-        // Z-Position: আরও নিচে Zoom 16.5 পর্যন্ত নামা
+        // Z-Position: পেছনে Zoom 12 থেকে ছুটে এসে মূল টার্গেটে Zoom 15.5-এ শেষ করবে
         cam.zoom = CONFIG.startZoomZ + (CONFIG.endZoomZ - CONFIG.startZoomZ) * ease;
 
-        // ডান থেকে বামে 45° ঘুরে এবং 42° Z-টিল্ট নিয়ে আবার 0°-তে ফেরত আসা
+        // ডান থেকে বামে 45° ঘুরে এবং Z-টিল্ট নিয়ে আবার 0°-তে ফেরত আসা
         const roundTripWave = Math.sin(Math.PI * ease);
         cam.rotZ = CONFIG.peakRotationDeg * roundTripWave;
         cam.tiltX = CONFIG.maxTiltDeg * roundTripWave;
@@ -498,7 +502,7 @@
 
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `Z-Zoom: ${cam.zoom.toFixed(2)} (সর্বোচ্চ 19) | Z-Tilt: ${cam.tiltX.toFixed(1)}° | Rot: ${cam.rotZ.toFixed(1)}° | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `Target Center | Z-Zoom: ${cam.zoom.toFixed(2)} (12.0 → 15.5) | Rot: ${cam.rotZ.toFixed(1)}° | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
 
       requestAnimationFrame(loop);
     }
@@ -507,9 +511,9 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = INITIAL_CENTER.lat;
-      cam.lng = INITIAL_CENTER.lng;
-      cam.zoom = 16.5;
+      cam.lat = TARGET_COORD.lat;
+      cam.lng = TARGET_COORD.lng;
+      cam.zoom = CONFIG.endZoomZ;
       cam.rotZ = 0;
       cam.tiltX = 0;
       cam.posZ = 0;
@@ -519,8 +523,8 @@
       elapsed = CONFIG.durationSec;
       trimRatio = 1;
       autoCameraActive = false;
-      cam.lat = INITIAL_CENTER.lat;
-      cam.lng = INITIAL_CENTER.lng;
+      cam.lat = TARGET_COORD.lat;
+      cam.lng = TARGET_COORD.lng;
       cam.zoom = CONFIG.endZoomZ;
       cam.tiltX = 0;
       cam.rotZ = 0;
