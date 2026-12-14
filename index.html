@@ -99,7 +99,7 @@
 </head>
 <body>
   <div class="top-bar">
-    <button class="btn active" id="toggleNodesBtn">পয়েন্ট ও ভায়া: চালু</button>
+    <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
@@ -123,9 +123,9 @@
       return val;
     }
 
-    // পয়েন্ট ও ভায়া নোড:
-    // type: 'point' -> নির্ধারিত pauseMs সময় থামবে + থ্রি-কালার ওয়েভ/পজ হাইলাইট দেখাবে
-    // type: 'via'   -> মাঝপথে না থেমে ডাইরেক্ট স্মুথলি ট্রিম হয়ে এগিয়ে যাবে
+    // পয়েন্ট ৪ (ট্রিম-৩) ও ভায়া-৭ মুছে দেওয়া হয়েছে।
+    // ধাপ-১ (0s -> 7s): পয়েন্ট 1 (ট্রিম-0) থেকে ভায়া 1, ভায়া 2 ফলো করে পয়েন্ট 2 (ট্রিম-1) পর্যন্ত
+    // ধাপ-২ (7s -> 15s): পয়েন্ট 2 (ট্রিম-1) থেকে ভায়া 3, ভায়া 4, ভায়া 5 ফলো করে পয়েন্ট 3 (ট্রিম-3) পর্যন্ত
     const ROUTE_NODES = [
       {
         id: 'trim-0',
@@ -133,7 +133,7 @@
         type: 'point',
         lat: dms(23, 24, 4.89, 'N'),
         lng: dms(90, 58, 11.76, 'E'),
-        pauseMs: 1200
+        pauseMs: 0
       },
       {
         id: 'via-1',
@@ -152,20 +152,20 @@
         pauseMs: 0
       },
       {
+        id: 'trim-1',
+        label: 'পয়েন্ট 2 (ট্রিম-1)',
+        type: 'point',
+        lat: dms(23, 23, 58.24, 'N'),
+        lng: dms(90, 57, 51.90, 'E'),
+        pauseMs: 600
+      },
+      {
         id: 'via-3',
         label: 'ভায়া 3',
         type: 'via',
         lat: 23.398975459004813,
         lng: 90.96309331778524,
         pauseMs: 0
-      },
-      {
-        id: 'trim-1',
-        label: 'পয়েন্ট 2 (ট্রিম-1)',
-        type: 'point',
-        lat: dms(23, 23, 58.24, 'N'),
-        lng: dms(90, 57, 51.90, 'E'),
-        pauseMs: 1400
       },
       {
         id: 'via-4',
@@ -185,32 +185,17 @@
       },
       {
         id: 'point-3',
-        label: 'পয়েন্ট 3 (ট্রিম-1)',
+        label: 'পয়েন্ট 3 (ট্রিম-3)',
         type: 'point',
         lat: 23.399014014101642,
         lng: 90.9583189425169,
-        pauseMs: 1200
-      },
-      {
-        id: 'via-7',
-        label: 'ভায়া 7',
-        type: 'via',
-        lat: 23.398570700635737,
-        lng: 90.9560733996775,
         pauseMs: 0
-      },
-      {
-        id: 'point-4',
-        label: 'পয়েন্ট 4 (ট্রিম-3)',
-        type: 'point',
-        lat: 23.39788775333232,
-        lng: 90.9539219903567,
-        pauseMs: 1500
       }
     ];
 
     const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
-    const POINT_2 = { lat: ROUTE_NODES[4].lat, lng: ROUTE_NODES[4].lng };
+    const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
+    const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
 
     // লকড লোকেশন পিন ও পিনের একদম কাছাকাছি নামসমূহ
     const LOCKED_PLACES = [
@@ -227,9 +212,10 @@
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
 
     const CONFIG = {
-      firstPhaseSec: 10.0,
-      secondPhaseSec: 10.0,
-      thirdPhaseSec: 10.0,
+      step1EndSec: 7.0,        // ধাপ-১: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2 (7 সেকেন্ড পর্যন্ত)
+      step2EndSec: 15.0,       // ধাপ-২: পয়েন্ট 2 -> ভায়া 3, 4, 5 -> পয়েন্ট 3 (15 সেকেন্ড পর্যন্ত)
+      mainRotationSec: 20.0,   // প্রথম ২০ সেকেন্ডে -45deg রোটেশন ও জুম
+      thirdPhaseSec: 10.0,     // ২০-৩০ সেকেন্ডে +25deg ব্যাক রোটেশন (মোট ৩০ সেকেন্ড)
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
@@ -253,11 +239,10 @@
       yellowBoxHighlight: '#facc15',
       pinWidthPx: 18,
       pinHeightPx: 23,
-      showNodeMarkers: true
+      showNodeMarkers: false
     };
 
-    const MAIN_20S_DURATION = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec;
-    const TOTAL_DURATION_SEC = MAIN_20S_DURATION + CONFIG.thirdPhaseSec;
+    const TOTAL_DURATION_SEC = CONFIG.mainRotationSec + CONFIG.thirdPhaseSec;
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -381,7 +366,7 @@
       return 2 * R * Math.asin(Math.sqrt(s));
     }
 
-    function buildSmoothBendPath(controlPts, stepsPerSegment = 16) {
+    function buildSmoothBendPath(controlPts, stepsPerSegment = 18) {
       if (controlPts.length <= 2) return controlPts.map((p) => ({ lat: p.lat, lng: p.lng }));
       const out = [];
       const n = controlPts.length;
@@ -410,225 +395,126 @@
       return out;
     }
 
-    // পয়েন্ট-ভিত্তিক ট্রিম ও স্মুথ ভায়া শিডিউলার তৈরি
-    function buildPointPauseSchedule(nodes, activeDurationSec, stepsPerSegment = 16) {
-      const validNodes = nodes.length >= 2 ? nodes : [
-        { id: 'p1', label: 'Start', type: 'point', lat: POINT_1.lat, lng: POINT_1.lng, pauseMs: 0 },
-        { id: 'p2', label: 'End', type: 'point', lat: POINT_2.lat, lng: POINT_2.lng, pauseMs: 0 }
-      ];
-
-      const pointIndices = [];
-      validNodes.forEach((n, idx) => {
-        if (n.type === 'point' || idx === 0 || idx === validNodes.length - 1) {
-          pointIndices.push(idx);
-        }
-      });
-
-      const subSegments = [];
-      let totalPathMeters = 0;
-      let totalPauseSec = 0;
-
-      for (let i = 0; i < pointIndices.length - 1; i++) {
-        const startIdx = pointIndices[i];
-        const endIdx = pointIndices[i + 1];
-        const sliceNodes = validNodes.slice(startIdx, endIdx + 1);
-        const smoothPts = buildSmoothBendPath(sliceNodes, stepsPerSegment);
-
-        let segMeters = 0;
-        for (let k = 1; k < smoothPts.length; k++) {
-          segMeters += haversineMeters(smoothPts[k - 1], smoothPts[k]);
-        }
-
-        const endNode = validNodes[endIdx];
-        const pauseSec = endNode.type === 'point' ? Math.max(0, (endNode.pauseMs || 0) / 1000) : 0;
-
-        subSegments.push({
-          pts: smoothPts,
-          meters: segMeters,
-          pauseSec,
-          node: endNode
-        });
-
-        totalPathMeters += segMeters;
-        totalPauseSec += pauseSec;
+    function buildSegmentMetrics(pts) {
+      const cumLengths = [0];
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        total += haversineMeters(pts[i - 1], pts[i]);
+        cumLengths.push(total);
       }
-
-      const startPauseSec = validNodes[0].type === 'point' ? Math.max(0, (validNodes[0].pauseMs || 0) / 1000) : 0;
-      totalPauseSec += startPauseSec;
-
-      const availableMoveSec = Math.max(1.0, activeDurationSec - totalPauseSec);
-      const timeScale = activeDurationSec / (availableMoveSec + totalPauseSec);
-
-      const timeline = [];
-      let cursor = 0;
-      let cumMetersBefore = 0;
-
-      if (startPauseSec > 0) {
-        const dStart = startPauseSec * timeScale;
-        timeline.push({
-          kind: 'pause',
-          startSec: cursor,
-          endSec: cursor + dStart,
-          pt: { lat: validNodes[0].lat, lng: validNodes[0].lng },
-          metersAtPoint: 0,
-          node: validNodes[0]
-        });
-        cursor += dStart;
-      }
-
-      for (const seg of subSegments) {
-        const moveSecRaw = totalPathMeters > 0
-          ? availableMoveSec * (seg.meters / totalPathMeters)
-          : availableMoveSec / subSegments.length;
-        const moveSec = moveSecRaw * timeScale;
-
-        timeline.push({
-          kind: 'move',
-          startSec: cursor,
-          endSec: cursor + moveSec,
-          pts: seg.pts,
-          metersStart: cumMetersBefore,
-          metersEnd: cumMetersBefore + seg.meters,
-          node: seg.node
-        });
-        cursor += moveSec;
-        cumMetersBefore += seg.meters;
-
-        if (seg.pauseSec > 0) {
-          const pSec = seg.pauseSec * timeScale;
-          const endPt = seg.pts[seg.pts.length - 1];
-          timeline.push({
-            kind: 'pause',
-            startSec: cursor,
-            endSec: cursor + pSec,
-            pt: endPt,
-            metersAtPoint: cumMetersBefore,
-            node: seg.node
-          });
-          cursor += pSec;
-        }
-      }
-
-      const fullPath = [];
-      for (const seg of subSegments) {
-        seg.pts.forEach((p, idx) => {
-          if (fullPath.length > 0 && idx === 0) return;
-          fullPath.push(p);
-        });
-      }
-
-      return {
-        timeline,
-        fullPath,
-        totalMeters: totalPathMeters,
-        evaluateAt(elapsedInMainSec) {
-          const tClamped = Math.max(0, Math.min(activeDurationSec, elapsedInMainSec));
-          const progressOverall = activeDurationSec > 0 ? tClamped / activeDurationSec : 1;
-
-          if (fullPath.length === 0) {
-            return {
-              drawnPts: [],
-              currentPt: POINT_1,
-              traveledMeters: 0,
-              overallProgress: progressOverall,
-              isPaused: false,
-              activeNode: validNodes[0]
-            };
-          }
-
-          for (const item of timeline) {
-            if (tClamped >= item.startSec && tClamped <= item.endSec) {
-              if (item.kind === 'pause') {
-                const allPtsSoFar = [];
-                for (const prev of timeline) {
-                  if (prev === item) break;
-                  if (prev.kind === 'move') {
-                    prev.pts.forEach((p, idx) => {
-                      if (allPtsSoFar.length > 0 && idx === 0) return;
-                      allPtsSoFar.push(p);
-                    });
-                  }
-                }
-                if (allPtsSoFar.length === 0) allPtsSoFar.push(item.pt);
-                return {
-                  drawnPts: allPtsSoFar,
-                  currentPt: item.pt,
-                  traveledMeters: item.metersAtPoint,
-                  overallProgress: progressOverall,
-                  isPaused: true,
-                  activeNode: item.node
-                };
-              } else {
-                const dur = Math.max(0.0001, item.endSec - item.startSec);
-                const localT = Math.max(0, Math.min(1, (tClamped - item.startSec) / dur));
-                const easedLocalT = localT;
-
-                const segLengths = [0];
-                let segTotalLen = 0;
-                for (let k = 1; k < item.pts.length; k++) {
-                  segTotalLen += haversineMeters(item.pts[k - 1], item.pts[k]);
-                  segLengths.push(segTotalLen);
-                }
-
-                const targetDist = segTotalLen * easedLocalT;
-                const partialPts = [];
-
-                for (const prev of timeline) {
-                  if (prev === item) break;
-                  if (prev.kind === 'move') {
-                    prev.pts.forEach((p, idx) => {
-                      if (partialPts.length > 0 && idx === 0) return;
-                      partialPts.push(p);
-                    });
-                  }
-                }
-
-                if (partialPts.length === 0) partialPts.push(item.pts[0]);
-
-                let headPt = item.pts[0];
-                for (let k = 1; k < item.pts.length; k++) {
-                  if (segLengths[k] <= targetDist) {
-                    partialPts.push(item.pts[k]);
-                    headPt = item.pts[k];
-                  } else {
-                    const d0 = segLengths[k - 1];
-                    const d1 = segLengths[k];
-                    const frac = d1 > d0 ? (targetDist - d0) / (d1 - d0) : 0;
-                    headPt = {
-                      lat: item.pts[k - 1].lat + (item.pts[k].lat - item.pts[k - 1].lat) * frac,
-                      lng: item.pts[k - 1].lng + (item.pts[k].lng - item.pts[k - 1].lng) * frac
-                    };
-                    partialPts.push(headPt);
-                    break;
-                  }
-                }
-
-                return {
-                  drawnPts: partialPts,
-                  currentPt: headPt,
-                  traveledMeters: item.metersStart + (item.metersEnd - item.metersStart) * easedLocalT,
-                  overallProgress: progressOverall,
-                  isPaused: false,
-                  activeNode: item.node
-                };
-              }
-            }
-          }
-
-          return {
-            drawnPts: fullPath,
-            currentPt: fullPath[fullPath.length - 1],
-            traveledMeters: totalPathMeters,
-            overallProgress: 1,
-            isPaused: false,
-            activeNode: validNodes[validNodes.length - 1]
-          };
-        }
-      };
+      return { pts, cumLengths, totalMeters: total };
     }
 
-    const routeSchedule = buildPointPauseSchedule(ROUTE_NODES, MAIN_20S_DURATION, 16);
-    const totalCanalMeters = routeSchedule.totalMeters;
+    function sampleSegmentAtRatio(segMetrics, ratio01) {
+      const r = Math.max(0, Math.min(1, ratio01));
+      const { pts, cumLengths, totalMeters } = segMetrics;
+      if (pts.length === 0) return { subPts: [], headPt: POINT_1, meters: 0 };
+      if (r <= 0) return { subPts: [pts[0]], headPt: pts[0], meters: 0 };
+      if (r >= 1) return { subPts: pts.slice(), headPt: pts[pts.length - 1], meters: totalMeters };
+
+      const targetDist = totalMeters * r;
+      const subPts = [pts[0]];
+      let headPt = pts[0];
+
+      for (let k = 1; k < pts.length; k++) {
+        if (cumLengths[k] <= targetDist) {
+          subPts.push(pts[k]);
+          headPt = pts[k];
+        } else {
+          const d0 = cumLengths[k - 1];
+          const d1 = cumLengths[k];
+          const frac = d1 > d0 ? (targetDist - d0) / (d1 - d0) : 0;
+          headPt = {
+            lat: pts[k - 1].lat + (pts[k].lat - pts[k - 1].lat) * frac,
+            lng: pts[k - 1].lng + (pts[k].lng - pts[k - 1].lng) * frac
+          };
+          subPts.push(headPt);
+          break;
+        }
+      }
+
+      return { subPts, headPt, meters: targetDist };
+    }
+
+    // ধাপ-১ পথ: পয়েন্ট 1 (index 0) -> ভায়া 1 (1) -> ভায়া 2 (2) -> পয়েন্ট 2 (3)
+    const step1ControlNodes = ROUTE_NODES.slice(0, 4);
+    const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(step1ControlNodes, 18));
+
+    // ধাপ-২ পথ: পয়েন্ট 2 (index 3) -> ভায়া 3 (4) -> ভায়া 4 (5) -> ভায়া 5 (6) -> পয়েন্ট 3 (7)
+    const step2ControlNodes = ROUTE_NODES.slice(3, 8);
+    const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
+
+    const FULL_CANAL_PATH = [
+      ...step1Metrics.pts,
+      ...step2Metrics.pts.slice(1)
+    ];
+
+    const step1Meters = step1Metrics.totalMeters;
+    const step2Meters = step2Metrics.totalMeters;
+    const totalCanalMeters = step1Meters + step2Meters;
+
+    function evaluateCanalTrimAt(elapsedSec) {
+      const pauseAtP2Sec = Math.max(0, (ROUTE_NODES[3].pauseMs || 0) / 1000);
+
+      // ০ থেকে ৭ সেকেন্ড: ধাপ-১ (পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2)
+      if (elapsedSec <= CONFIG.step1EndSec) {
+        const r1 = CONFIG.step1EndSec > 0 ? elapsedSec / CONFIG.step1EndSec : 1;
+        const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
+        return {
+          drawnPts: sampled1.subPts,
+          currentPt: sampled1.headPt,
+          traveledMeters: sampled1.meters,
+          isPausedAtP2: false,
+          reachedPoint2: r1 >= 0.999,
+          reachedPoint3: false
+        };
+      }
+
+      // ৭ সেকেন্ড থেকে ১৫ সেকেন্ড: ধাপ-২ (পয়েন্ট 2 -> ভায়া 3, 4, 5 -> পয়েন্ট 3)
+      if (elapsedSec <= CONFIG.step2EndSec) {
+        const step2Elapsed = elapsedSec - CONFIG.step1EndSec;
+        const step2TotalDur = Math.max(0.1, CONFIG.step2EndSec - CONFIG.step1EndSec);
+
+        // পয়েন্ট 2-এ পৌঁছানোর পর সংক্ষিপ্ত পজ (600ms)
+        if (step2Elapsed <= pauseAtP2Sec) {
+          return {
+            drawnPts: step1Metrics.pts.slice(),
+            currentPt: POINT_2,
+            traveledMeters: step1Meters,
+            isPausedAtP2: true,
+            reachedPoint2: true,
+            reachedPoint3: false
+          };
+        }
+
+        const moveDur2 = Math.max(0.1, step2TotalDur - pauseAtP2Sec);
+        const r2 = (step2Elapsed - pauseAtP2Sec) / moveDur2;
+        const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
+        const combinedPts = [
+          ...step1Metrics.pts,
+          ...sampled2.subPts.slice(1)
+        ];
+
+        return {
+          drawnPts: combinedPts,
+          currentPt: sampled2.headPt,
+          traveledMeters: step1Meters + sampled2.meters,
+          isPausedAtP2: false,
+          reachedPoint2: true,
+          reachedPoint3: r2 >= 0.999
+        };
+      }
+
+      // ১৫ সেকেন্ডের পর সম্পূর্ণ লাইন স্থির থাকবে
+      return {
+        drawnPts: FULL_CANAL_PATH,
+        currentPt: POINT_3,
+        traveledMeters: totalCanalMeters,
+        isPausedAtP2: false,
+        reachedPoint2: true,
+        reachedPoint3: true
+      };
+    }
 
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -843,7 +729,6 @@
       }
     }
 
-    // শুধুমাত্র পয়েন্ট ও ভায়া কোঅর্ডিনেটগুলোর অবস্থান ও অবস্থা দেখানোর ফাংশন (ট্রিম লাইন ছাড়া)
     function drawRouteNodeMarkers() {
       if (!CONFIG.showNodeMarkers) return;
 
@@ -854,17 +739,17 @@
 
         geoCtx.beginPath();
         if (isPoint) {
-          geoCtx.arc(pt.x, pt.y, 5.2, 0, Math.PI * 2);
+          geoCtx.arc(pt.x, pt.y, 4.8, 0, Math.PI * 2);
           geoCtx.fillStyle = '#ef4444';
           geoCtx.fill();
-          geoCtx.lineWidth = 1.8;
+          geoCtx.lineWidth = 1.6;
           geoCtx.strokeStyle = '#ffffff';
           geoCtx.stroke();
         } else {
-          geoCtx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+          geoCtx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2);
           geoCtx.fillStyle = '#2563eb';
           geoCtx.fill();
-          geoCtx.lineWidth = 1.4;
+          geoCtx.lineWidth = 1.3;
           geoCtx.strokeStyle = '#ffffff';
           geoCtx.stroke();
         }
@@ -878,12 +763,7 @@
         if (s.x < -140 || s.x > vw + 140 || s.y < -140 || s.y > vh + 140) return;
 
         const isPoint = node.type === 'point';
-        const isActiveHere =
-          currentHeadPt &&
-          Math.abs(currentHeadPt.lat - node.lat) < 1e-6 &&
-          Math.abs(currentHeadPt.lng - node.lng) < 1e-6;
-
-        const offsetY = idx % 2 === 0 ? -14 : 18;
+        const offsetY = idx % 2 === 0 ? -13 : 17;
 
         hudCtx.strokeStyle = isPoint ? 'rgba(239, 68, 68, 0.8)' : 'rgba(37, 99, 235, 0.75)';
         hudCtx.lineWidth = 1.1;
@@ -892,10 +772,7 @@
         hudCtx.lineTo(s.x + 8, s.y + offsetY);
         hudCtx.stroke();
 
-        const statusTag = isPoint
-          ? `পয়েন্ট (${node.pauseMs || 0}ms${isActiveHere && isAtPausePoint ? ' • থেমেছে' : ''})`
-          : 'ভায়া (পাশ কাটিয়ে যাবে)';
-        const titleLine = isPoint ? `● ${node.label} — ${statusTag}` : `○ ${node.label} — ${statusTag}`;
+        const titleLine = isPoint ? `● ${node.label}` : `○ ${node.label}`;
         const coordText = `${node.lat.toFixed(6)}, ${node.lng.toFixed(6)}`;
 
         hudCtx.font = isPoint
@@ -911,17 +788,13 @@
         hudCtx.font = '500 8.8px monospace';
         const w2 = hudCtx.measureText(coordText).width;
         const boxW = Math.max(w1, w2) + 10;
-        const boxH = 24;
+        const boxH = 23;
 
-        hudCtx.fillStyle = isActiveHere && isAtPausePoint
-          ? 'rgba(254, 249, 195, 0.94)'
-          : (isPoint ? 'rgba(254, 242, 242, 0.90)' : 'rgba(239, 246, 255, 0.88)');
-        hudCtx.strokeStyle = isActiveHere && isAtPausePoint
-          ? '#eab308'
-          : (isPoint ? 'rgba(220, 38, 38, 0.7)' : 'rgba(37, 99, 235, 0.6)');
-        hudCtx.lineWidth = isActiveHere && isAtPausePoint ? 1.6 : 1;
+        hudCtx.fillStyle = isPoint ? 'rgba(254, 242, 242, 0.90)' : 'rgba(239, 246, 255, 0.88)';
+        hudCtx.strokeStyle = isPoint ? 'rgba(220, 38, 38, 0.7)' : 'rgba(37, 99, 235, 0.6)';
+        hudCtx.lineWidth = 1;
         hudCtx.beginPath();
-        hudCtx.roundRect(tx - 4, ty - 12, boxW, boxH, 4);
+        hudCtx.roundRect(tx - 4, ty - 11.5, boxW, boxH, 4);
         hudCtx.fill();
         hudCtx.stroke();
 
@@ -933,7 +806,7 @@
 
         hudCtx.font = '500 8.8px monospace';
         hudCtx.fillStyle = '#334155';
-        hudCtx.fillText(coordText, tx, ty + 6);
+        hudCtx.fillText(coordText, tx, ty + 5.5);
       });
       hudCtx.restore();
     }
@@ -946,7 +819,7 @@
       hudCtx.translate(s.x, s.y);
 
       const waveScale = isPausedAtPoint ? 1.35 : 1.0;
-      const maxRadius = isPausedAtPoint ? 40 : 30;
+      const maxRadius = isPausedAtPoint ? 38 : 28;
 
       CONFIG.waveColors.forEach((color, idx) => {
         const period = isPausedAtPoint ? 1.35 : 2.1;
@@ -956,7 +829,7 @@
 
         hudCtx.strokeStyle = color;
         hudCtx.globalAlpha = Math.max(0, Math.min(1, waveAlpha));
-        hudCtx.lineWidth = isPausedAtPoint ? 2.8 : 2.2;
+        hudCtx.lineWidth = isPausedAtPoint ? 2.6 : 2.1;
         hudCtx.beginPath();
         hudCtx.arc(0, 0, radius, 0, Math.PI * 2);
         hudCtx.stroke();
@@ -967,7 +840,7 @@
       hudCtx.strokeStyle = '#0f172a';
       hudCtx.lineWidth = 1.6;
       hudCtx.beginPath();
-      hudCtx.arc(0, 0, 4.5 * waveScale * 0.82, 0, Math.PI * 2);
+      hudCtx.arc(0, 0, 4.3 * waveScale * 0.82, 0, Math.PI * 2);
       hudCtx.fill();
       hudCtx.stroke();
 
@@ -1054,14 +927,15 @@
       ctx.restore();
     }
 
-    function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
+    // ট্রিম পয়েন্টে আসার সাথে সাথে পয়েন্ট দ্বারা উপরে এরিয়ার নাম ও নিচে কিমি শো করার কলআউট
+    function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
       const elbowX = 24;
       const elbowY = -42;
-      const horizLen = 88;
+      const horizLen = 96;
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
@@ -1069,10 +943,17 @@
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
 
-      const diagPart = Math.min(1, p / 0.35);
-      const horizPart = p > 0.35 ? Math.min(1, (p - 0.35) / 0.25) : 0;
-      const textPart = p > 0.50 ? Math.min(1, (p - 0.50) / 0.50) : 0;
+      const diagPart = Math.min(1, p / 0.30);
+      const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
+      const textPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.55) : 0;
 
+      // পয়েন্ট বিন্দু হাইলাইট
+      hudCtx.fillStyle = CONFIG.lilacLeaderColor;
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      hudCtx.fill();
+
+      // কলআউট লিডার লাইন
       hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
       hudCtx.lineWidth = 2.0;
       hudCtx.lineCap = 'round';
@@ -1089,21 +970,23 @@
       if (textPart > 0) {
         const txLeft = elbowX + 2;
 
+        // উপরে এরিয়ার নাম
         hudCtx.globalAlpha = p * textPart;
         hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
         hudCtx.textAlign = 'left';
         hudCtx.textBaseline = 'bottom';
         hudCtx.lineJoin = 'round';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
         hudCtx.lineWidth = 3.2;
-        hudCtx.strokeText(titleText, txLeft, elbowY - 5);
+        hudCtx.strokeText(areaTitleText, txLeft, elbowY - 5);
         hudCtx.fillStyle = '#0f172a';
-        hudCtx.fillText(titleText, txLeft, elbowY - 5);
+        hudCtx.fillText(areaTitleText, txLeft, elbowY - 5);
 
-        hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        // নিচে কিমি
+        hudCtx.font = '700 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textAlign = 'left';
         hudCtx.textBaseline = 'top';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
         hudCtx.lineWidth = 3;
         hudCtx.strokeText(kmText, txLeft, elbowY + 5);
         hudCtx.fillStyle = '#581c87';
@@ -1122,7 +1005,8 @@
     let topBanner2Reveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
-    let secondWaveAlpha = 0;
+    let point2WaveAlpha = 0;
+    let point3WaveAlpha = 0;
 
     function applyCamera3DTransform() {
       mapWorld.style.transform =
@@ -1134,13 +1018,30 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      // ট্রিম লাইন ও গাইড লাইন বন্ধ রাখা হয়েছে — শুধুমাত্র পয়েন্ট ও ভায়া কোঅর্ডিনেটগুলোর অবস্থান দেখানো হচ্ছে
+      if (drawnPathPts.length > 1) {
+        const scr = drawnPathPts.map((p) => toCanvas(p.lat, p.lng));
+
+        geoCtx.save();
+        geoCtx.strokeStyle = CONFIG.thinLineColor;
+        geoCtx.lineWidth = CONFIG.thinLineWidth;
+        geoCtx.lineCap = 'round';
+        geoCtx.lineJoin = 'round';
+        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.55)';
+        geoCtx.shadowBlur = 3;
+
+        geoCtx.beginPath();
+        geoCtx.moveTo(scr[0].x, scr[0].y);
+        for (let i = 1; i < scr.length; i++) {
+          geoCtx.lineTo(scr[i].x, scr[i].y);
+        }
+        geoCtx.stroke();
+        geoCtx.restore();
+      }
 
       updateLockedSvgPins();
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // প্রত্যেকটি পয়েন্ট ও ভায়া কোঅর্ডিনেট লাইনে শো করা হচ্ছে
       drawRouteNodeMarkers();
 
       drawFastSweepTitle(
@@ -1167,19 +1068,26 @@
         1
       );
 
-      const currentKm = currentTraveledMeters / 1000;
+      const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
 
+      // পয়েন্ট-১, পয়েন্ট-২ ও পয়েন্ট-৩ ওয়েভ
       drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1, false);
-      if (secondWaveAlpha > 0) {
-        drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha, false);
+      if (point2WaveAlpha > 0) {
+        drawThreeColorWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isAtPausePoint);
+      }
+      if (point3WaveAlpha > 0) {
+        drawThreeColorWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, false);
       }
       if (currentHeadPt) {
         drawThreeColorWaveHUD(currentHeadPt, currentElapsedSec, 1, isAtPausePoint);
       }
 
-      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
-      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
+      // কলআউট ১: ট্রিম পয়েন্ট-২ এ আসার সাথে সাথে উপরে এরিয়ার নাম ও নিচে কিমি শো করবে
+      drawPureLineCallout(POINT_2, CALLOUT_1_TITLE, step1Km, callout1Reveal);
+
+      // কলআউট ২: ট্রিম পয়েন্ট-৩ এ আসার সাথে সাথে উপরে এরিয়ার নাম ও নিচে মোট কিমি শো করবে
+      drawPureLineCallout(POINT_3, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
 
     let elapsed = 0, lastTs = null;
@@ -1196,7 +1104,8 @@
       topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
-      secondWaveAlpha = 0;
+      point2WaveAlpha = 0;
+      point3WaveAlpha = 0;
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
@@ -1213,72 +1122,67 @@
 
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
 
-      const main20Elapsed = Math.min(MAIN_20S_DURATION, elapsed);
-      const schedState = routeSchedule.evaluateAt(main20Elapsed);
-      drawnPathPts = schedState.drawnPts;
-      currentHeadPt = schedState.currentPt;
-      isAtPausePoint = schedState.isPaused;
-      currentTraveledMeters = schedState.traveledMeters;
+      const trimState = evaluateCanalTrimAt(elapsed);
+      drawnPathPts = trimState.drawnPts;
+      currentHeadPt = trimState.currentPt;
+      isAtPausePoint = trimState.isPausedAtP2;
+      currentTraveledMeters = trimState.traveledMeters;
 
-      const main20Ease = easeInOutCubic(schedState.overallProgress);
+      const main20Prog = Math.min(1, elapsed / CONFIG.mainRotationSec);
+      const main20Ease = easeInOutCubic(main20Prog);
 
+      // শীর্ষ টাইটেল ১ ও ২ আগের নিয়মেই চলবে
       topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 1.3) : 0;
       if (elapsed <= 6.2) {
         topBanner1Fade = 1;
       } else {
         topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
-
       topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 1.2) : 0;
 
-      if (elapsed <= CONFIG.firstPhaseSec) {
-        const p1Prog = elapsed / CONFIG.firstPhaseSec;
-        const p1Ease = easeInOutCubic(p1Prog);
-
-        callout1Reveal = elapsed >= 8.2 ? Math.min(1, (elapsed - 8.2) / 1.8) : 0;
-        callout2Reveal = 0;
-        secondWaveAlpha = 0;
-
-        if (autoCameraActive) {
-          cam.lat = POINT_1.lat;
-          cam.lng = POINT_1.lng;
-          cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
-          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
-        }
-      } else if (elapsed <= MAIN_20S_DURATION) {
-        const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
-        const p2Ease = easeInOutCubic(p2Prog);
-
-        callout1Reveal = 1;
-        secondWaveAlpha = Math.min(1, p2Prog * 2.5);
-        callout2Reveal = elapsed >= 18.0 ? Math.min(1, (elapsed - 18.0) / 2.0) : 0;
-
-        if (autoCameraActive) {
-          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
-          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * p2Ease;
-          cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
-          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
-        }
+      // কলআউট ১: ধাপ-১ শেষ হয়ে পয়েন্ট ২-এ পৌঁছানোর সাথে সাথে (7.0s থেকে) প্রকাশ পাবে
+      if (elapsed >= CONFIG.step1EndSec) {
+        point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.5);
+        callout1Reveal = Math.min(1, (elapsed - CONFIG.step1EndSec) / 1.1);
       } else {
-        drawnPathPts = routeSchedule.fullPath;
-        currentHeadPt = routeSchedule.fullPath[routeSchedule.fullPath.length - 1] || POINT_2;
-        isAtPausePoint = false;
-        currentTraveledMeters = totalCanalMeters;
-        callout1Reveal = 1;
-        callout2Reveal = 1;
-        secondWaveAlpha = 1;
+        point2WaveAlpha = 0;
+        callout1Reveal = 0;
+      }
 
-        if (autoCameraActive) {
-          cam.lat = POINT_2.lat;
-          cam.lng = POINT_2.lng;
-          cam.zoom = CONFIG.finalTargetZoomZ;
-          cam.posZ = 0;
-        }
+      // কলআউট ২: ধাপ-২ শেষ হয়ে পয়েন্ট ৩ (ট্রিম-৩)-এ পৌঁছানোর সাথে সাথে (15.0s থেকে) প্রকাশ পাবে
+      if (elapsed >= CONFIG.step2EndSec) {
+        point3WaveAlpha = Math.min(1, (elapsed - CONFIG.step2EndSec) / 0.5);
+        callout2Reveal = Math.min(1, (elapsed - CONFIG.step2EndSec) / 1.1);
+      } else {
+        point3WaveAlpha = 0;
+        callout2Reveal = 0;
       }
 
       if (autoCameraActive) {
-        const rotAfter20s = elapsed > MAIN_20S_DURATION
-          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - MAIN_20S_DURATION) / CONFIG.thirdPhaseSec)
+        if (elapsed <= CONFIG.step1EndSec) {
+          const p1Ease = easeInOutCubic(elapsed / CONFIG.step1EndSec);
+          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * (p1Ease * 0.35);
+          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * (p1Ease * 0.35);
+          cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
+          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
+        } else if (elapsed <= CONFIG.mainRotationSec) {
+          const p2Prog = (elapsed - CONFIG.step1EndSec) / (CONFIG.mainRotationSec - CONFIG.step1EndSec);
+          const p2Ease = easeInOutCubic(p2Prog);
+          const startLat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * 0.35;
+          const startLng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * 0.35;
+          cam.lat = startLat + (POINT_3.lat - startLat) * p2Ease;
+          cam.lng = startLng + (POINT_3.lng - startLng) * p2Ease;
+          cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
+          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
+        } else {
+          cam.lat = POINT_3.lat;
+          cam.lng = POINT_3.lng;
+          cam.zoom = CONFIG.finalTargetZoomZ;
+          cam.posZ = 0;
+        }
+
+        const rotAfter20s = elapsed > CONFIG.mainRotationSec
+          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - CONFIG.mainRotationSec) / CONFIG.thirdPhaseSec)
           : 0;
         cam.rotZ = CONFIG.finalRotationDeg * main20Ease + rotAfter20s;
         cam.tiltX = CONFIG.tiltDeg;
@@ -1299,8 +1203,8 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = POINT_2.lat;
-      cam.lng = POINT_2.lng;
+      cam.lat = POINT_3.lat;
+      cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -1309,8 +1213,8 @@
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
-      drawnPathPts = routeSchedule.fullPath;
-      currentHeadPt = routeSchedule.fullPath[routeSchedule.fullPath.length - 1] || POINT_2;
+      drawnPathPts = FULL_CANAL_PATH;
+      currentHeadPt = POINT_3;
       isAtPausePoint = false;
       currentTraveledMeters = totalCanalMeters;
       topBanner1Reveal = 1;
@@ -1318,10 +1222,11 @@
       topBanner2Reveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
-      secondWaveAlpha = 1;
+      point2WaveAlpha = 1;
+      point3WaveAlpha = 1;
       autoCameraActive = false;
-      cam.lat = POINT_2.lat;
-      cam.lng = POINT_2.lng;
+      cam.lat = POINT_3.lat;
+      cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -1332,4 +1237,4 @@
     requestAnimationFrame(loop);
   </script>
 </body>
-</html
+</html>
