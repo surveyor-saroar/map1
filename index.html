@@ -1,723 +1,4 @@
-<!DOCTYPE html>
-<html lang="bn">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Center-Locked Trim & Sky-Blue Water Flow (37s)</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body {
-      width: 100%; height: 100%;
-      background: #e5e3df; overflow: hidden;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-    #stage {
-      position: relative; width: 100vw; height: 100vh;
-      overflow: hidden; background: #e5e3df;
-      cursor: crosshair;
-      perspective: 950px;
-    }
-    #stage.dragging { cursor: grabbing; }
-
-    #mapWorld {
-      position: absolute;
-      left: 50%; top: 50%;
-      transform-origin: center center;
-      transform-style: preserve-3d;
-      will-change: transform;
-    }
-
-    #osmCanvas, #geoCanvas {
-      position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
-    }
-    #osmCanvas { z-index: 1; }
-    #geoCanvas { z-index: 2; pointer-events: none; }
-
-    /* পূর্ব-পশ্চিম বরাবর সোজাসুজি লকড পিন ও একদম কাছাকাছি নাম লেয়ার */
-    #pinsLayer {
-      position: fixed;
-      left: 0; top: 0;
-      width: 100vw; height: 100vh;
-      z-index: 12;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .locked-pin-item {
-      position: fixed;
-      left: 0; top: 0;
-      transform-origin: 0px 0px;
-      will-change: transform;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      writing-mode: horizontal-tb;
-      text-orientation: mixed;
-    }
-
-    .locked-pin-svg {
-      display: block;
-      flex-shrink: 0;
-    }
-
-    .locked-pin-label {
-      margin-left: 1px;
-      font-size: 11.7px;
-      font-weight: 800;
-      color: #0f172a;
-      background: none !important;
-      border: none !important;
-      box-shadow: none !important;
-      outline: none !important;
-      padding: 0 !important;
-      line-height: 1.1;
-      white-space: nowrap;
-      user-select: none;
-      transform-origin: left center;
-      backface-visibility: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    #hudCanvas {
-      position: fixed;
-      left: 0; top: 0;
-      width: 100vw; height: 100vh;
-      z-index: 15;
-      pointer-events: none;
-      display: block;
-    }
-
-    .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; }
-    .btn {
-      background: rgba(15, 23, 42, 0.92); color: #f8fafc;
-      border: 1px solid rgba(168, 85, 247, 0.45); padding: 7px 12px;
-      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .btn:hover { background: rgba(168, 85, 247, 0.2); }
-    .btn.active { background: rgba(168, 85, 247, 0.42); border-color: #facc15; }
-  </style>
-</head>
-<body>
-  <div class="top-bar">
-    <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
-    <button class="btn" id="zoomInBtn">+ জুম</button>
-    <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
-    <button class="btn" id="replayBtn">আবার চালান (37s)</button>
-    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
-  </div>
-
-  <div id="stage">
-    <div id="mapWorld">
-      <canvas id="osmCanvas"></canvas>
-      <canvas id="geoCanvas"></canvas>
-    </div>
-    <div id="pinsLayer"></div>
-    <canvas id="hudCanvas"></canvas>
-  </div>
-
-  <script>
-    function dms(deg, min, sec, dir) {
-      let val = deg + min / 60 + sec / 3600;
-      if (dir === 'S' || dir === 'W') val = -val;
-      return val;
-    }
-
-    // ধাপ-১ (0s -> 7s): পয়েন্ট 1 (ট্রিম-0) -> ভায়া 1, ভায়া 2 -> পয়েন্ট 2 (ট্রিম-1)
-    // বিরতি (7s -> 12s): পয়েন্ট 2-এ ৫ সেকেন্ড স্টে করবে
-    // ধাপ-২ / তৃতীয় ট্রিম অংশ (12s -> 27s, ১৫ সেকেন্ড সময় নিয়ে): পয়েন্ট 2 -> ভায়া 3, ভায়া 4, ভায়া 5 -> শেষ ট্রিম পয়েন্ট (পয়েন্ট 3)
-    const ROUTE_NODES = [
-      {
-        id: 'trim-0',
-        label: 'পয়েন্ট 1 (ট্রিম-0)',
-        type: 'point',
-        lat: dms(23, 24, 4.89, 'N'),
-        lng: dms(90, 58, 11.76, 'E')
-      },
-      {
-        id: 'via-1',
-        label: 'ভায়া 1',
-        type: 'via',
-        lat: 23.400591168650188,
-        lng: 90.96797107624579
-      },
-      {
-        id: 'via-2',
-        label: 'ভায়া 2',
-        type: 'via',
-        lat: 23.400403184935648,
-        lng: 90.96706828681177
-      },
-      {
-        id: 'trim-1',
-        label: 'পয়েন্ট 2 (ট্রিম-1)',
-        type: 'point',
-        lat: dms(23, 23, 58.24, 'N'),
-        lng: dms(90, 57, 51.90, 'E')
-      },
-      {
-        id: 'via-3',
-        label: 'ভায়া 3',
-        type: 'via',
-        lat: 23.398975459004813,
-        lng: 90.96309331778524
-      },
-      {
-        id: 'via-4',
-        label: 'ভায়া 4',
-        type: 'via',
-        lat: 23.39882530078426,
-        lng: 90.96222964645563
-      },
-      {
-        id: 'via-5',
-        label: 'ভায়া 5',
-        type: 'via',
-        lat: 23.39911999463131,
-        lng: 90.95989692757055
-      },
-      {
-        id: 'point-3',
-        label: 'শেষ ট্রিম পয়েন্ট (পয়েন্ট 3)',
-        type: 'point',
-        lat: 23.399014014101642,
-        lng: 90.9583189425169
-      }
-    ];
-
-    const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
-    const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
-    const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
-
-    // লকড লোকেশন পিন ও পিনের একদম কাছাকাছি নামসমূহ
-    const LOCKED_PLACES = [
-      { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
-      { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ', sizeMultiplier: 1.00 },
-      { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ', sizeMultiplier: 1.00 },
-      { lat: 23.40066962207152, lng: 90.96332214936794, name: 'কাদুটি গ্রাম', sizeMultiplier: 0.90 }
-    ];
-
-    // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
-    const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
-    const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
-    const CALLOUT_1_TITLE = 'কাদুটি বাজার ব্রীজ';     // দ্বিতীয় ট্রিম পয়েন্টের নাম
-    const CALLOUT_2_TITLE = 'কাদুট-চাঁদসার মাঠ';      // শেষ ট্রিম পয়েন্টের উপরের নাম
-
-    const CONFIG = {
-      step1EndSec: 7.0,         // ধাপ-১: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2 (0s থেকে 7s)
-      point2StaySec: 5.0,       // দ্বিতীয় পয়েন্টে এসে ৫ সেকেন্ড স্টে করবে (7s থেকে 12s)
-      step2DurationSec: 15.0,   // ৫ সেকেন্ড পর তৃতীয় ট্রিমের কাজ চলমান থাকবে ও সময় নিবে ১৫ সেকেন্ড (12s থেকে 27s)
-      tailHoldSec: 10.0,        // শেষ ট্রিম পয়েন্টে পৌঁছানোর পর ব্যাক রোটেশন ও স্থির দৃশ্য (27s থেকে 37s)
-      tileSize: 256,
-      osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      // খালের ট্রিম লাইন: নিচে সাদা সলিড, উপরে হালকা নীলের পানির ঢেউ প্রবাহমান থাকবে
-      canalWhiteWidth: 7.2,
-      canalWhiteColor: '#ffffff',
-      waterBlueBaseColor: 'rgba(125, 211, 252, 0.42)',
-      waterBlueWaveWidth: 3.2,
-      waterBlueWaveColor: '#38bdf8',
-      minZoom: 4,
-      maxZoom: 19,
-      startZoomZ: 14.5,
-      midRiseZoomZ: 16.0,
-      finalTargetZoomZ: 17.5,
-      // আগের কাত ছিল 45deg, আরও 10% বাড়ানোয় (45 + 45*0.10 = 49.5deg)
-      tiltDeg: 49.5,
-      maxTranslateZ: 210,
-      finalRotationDeg: -45,
-      backRotationDeg: 25,
-      perspectivePx: 950,
-      steadyScale: 1.65,
-      waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
-      lilacLeaderColor: '#a855f7',
-      topTitleFontSizePx: 20,
-      calloutTitleFontSizePx: 13,
-      topOffsetPx: 144,
-      yellowBoxHighlight: '#facc15',
-      pinWidthPx: 18,
-      pinHeightPx: 23,
-      showNodeMarkers: false
-    };
-
-    const STEP2_START_SEC = CONFIG.step1EndSec + CONFIG.point2StaySec; // 12.0s
-    const STEP2_END_SEC = STEP2_START_SEC + CONFIG.step2DurationSec;  // 27.0s
-    const TOTAL_DURATION_SEC = STEP2_END_SEC + CONFIG.tailHoldSec;    // 37.0s
-
-    const stage = document.getElementById('stage');
-    const mapWorld = document.getElementById('mapWorld');
-    const osmCanvas = document.getElementById('osmCanvas');
-    const osmCtx = osmCanvas.getContext('2d');
-    const geoCanvas = document.getElementById('geoCanvas');
-    const geoCtx = geoCanvas.getContext('2d');
-    const pinsLayer = document.getElementById('pinsLayer');
-    const hudCanvas = document.getElementById('hudCanvas');
-    const hudCtx = hudCanvas.getContext('2d');
-
-    function createSvgPinElement(place) {
-      const wrap = document.createElement('div');
-      wrap.className = 'locked-pin-item';
-
-      const svgNS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('class', 'locked-pin-svg');
-      svg.setAttribute('width', String(CONFIG.pinWidthPx));
-      svg.setAttribute('height', String(CONFIG.pinHeightPx));
-      svg.setAttribute('viewBox', '0 0 24 30');
-
-      const bodyPath = document.createElementNS(svgNS, 'path');
-      bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 30 12 30C12 30 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
-      bodyPath.setAttribute('fill', '#ffffff');
-      bodyPath.setAttribute('stroke', '#475569');
-      bodyPath.setAttribute('stroke-width', '1.8');
-
-      const outerRing = document.createElementNS(svgNS, 'circle');
-      outerRing.setAttribute('cx', '12');
-      outerRing.setAttribute('cy', '11.5');
-      outerRing.setAttribute('r', '5.8');
-      outerRing.setAttribute('fill', '#6b8299');
-
-      const innerDot = document.createElementNS(svgNS, 'circle');
-      innerDot.setAttribute('cx', '12');
-      innerDot.setAttribute('cy', '11.5');
-      innerDot.setAttribute('r', '2.3');
-      innerDot.setAttribute('fill', '#ffffff');
-
-      svg.appendChild(bodyPath);
-      svg.appendChild(outerRing);
-      svg.appendChild(innerDot);
-
-      const label = document.createElement('span');
-      label.className = 'locked-pin-label';
-      label.textContent = place.name;
-
-      wrap.appendChild(svg);
-      wrap.appendChild(label);
-      pinsLayer.appendChild(wrap);
-      return wrap;
-    }
-
-    const pinDomItems = LOCKED_PLACES.map((p) => createSvgPinElement(p));
-
-    let vw = 0, vh = 0;
-    let cw = 0, ch = 0;
-
-    function resize() {
-      vw = Math.max(1, window.innerWidth);
-      vh = Math.max(1, window.innerHeight);
-
-      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.6);
-      cw = overscanSize;
-      ch = overscanSize;
-
-      mapWorld.style.width = cw + 'px';
-      mapWorld.style.height = ch + 'px';
-      osmCanvas.width = cw;
-      osmCanvas.height = ch;
-      geoCanvas.width = cw;
-      geoCanvas.height = ch;
-
-      hudCanvas.width = vw;
-      hudCanvas.height = vh;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    const osmCache = new Map();
-    function fetchOsmTile(z, x, y) {
-      const key = `${z}/${x}/${y}`;
-      if (osmCache.has(key)) return osmCache.get(key);
-      const entry = { img: new Image(), loaded: false };
-      entry.img.crossOrigin = 'anonymous';
-      entry.img.onload = () => { entry.loaded = true; };
-      entry.img.src = CONFIG.osmTemplate
-        .replace('{z}', z)
-        .replace('{x}', x)
-        .replace('{y}', y);
-      osmCache.set(key, entry);
-      return entry;
-    }
-
-    function toWorldPx(lat, lng, zoom) {
-      const scale = CONFIG.tileSize * Math.pow(2, zoom);
-      const x = ((lng + 180) / 360) * scale;
-      const cLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
-      const rad = (cLat * Math.PI) / 180;
-      const mercN = Math.log(Math.tan(Math.PI / 4 + rad / 2));
-      const y = scale / 2 - (scale * mercN) / (2 * Math.PI);
-      return { x, y };
-    }
-
-    function worldPxToLatLng(wx, wy, zoom) {
-      const scale = CONFIG.tileSize * Math.pow(2, zoom);
-      const lng = (wx / scale) * 360 - 180;
-      const mercN = Math.PI - (2 * Math.PI * wy) / scale;
-      const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(mercN) - Math.exp(-mercN)));
-      return { lat, lng };
-    }
-
-    function haversineMeters(a, b) {
-      const R = 6371000;
-      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-      const lat1 = (a.lat * Math.PI) / 180;
-      const lat2 = (b.lat * Math.PI) / 180;
-      const s = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-      return 2 * R * Math.asin(Math.sqrt(s));
-    }
-
-    function buildSmoothBendPath(controlPts, stepsPerSegment = 18) {
-      if (controlPts.length <= 2) return controlPts.map((p) => ({ lat: p.lat, lng: p.lng }));
-      const out = [];
-      const n = controlPts.length;
-      for (let i = 0; i < n - 1; i++) {
-        const p0 = controlPts[Math.max(0, i - 1)];
-        const p1 = controlPts[i];
-        const p2 = controlPts[i + 1];
-        const p3 = controlPts[Math.min(n - 1, i + 2)];
-        for (let s = 0; s < stepsPerSegment; s++) {
-          const t = s / stepsPerSegment;
-          const t2 = t * t, t3 = t2 * t;
-          const lat = 0.5 * (
-            (2 * p1.lat) + (-p0.lat + p2.lat) * t +
-            (2 * p0.lat - 5 * p1.lat + 4 * p2.lat - p3.lat) * t2 +
-            (-p0.lat + 3 * p1.lat - 3 * p2.lat + p3.lat) * t3
-          );
-          const lng = 0.5 * (
-            (2 * p1.lng) + (-p0.lng + p2.lng) * t +
-            (2 * p0.lng - 5 * p1.lng + 4 * p2.lng - p3.lng) * t2 +
-            (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lng) * t3
-          );
-          out.push({ lat, lng });
-        }
-      }
-      out.push({ lat: controlPts[n - 1].lat, lng: controlPts[n - 1].lng });
-      return out;
-    }
-
-    function buildSegmentMetrics(pts) {
-      const cumLengths = [0];
-      let total = 0;
-      for (let i = 1; i < pts.length; i++) {
-        total += haversineMeters(pts[i - 1], pts[i]);
-        cumLengths.push(total);
-      }
-      return { pts, cumLengths, totalMeters: total };
-    }
-
-    function sampleSegmentAtRatio(segMetrics, ratio01) {
-      const r = Math.max(0, Math.min(1, ratio01));
-      const { pts, cumLengths, totalMeters } = segMetrics;
-      if (pts.length === 0) return { subPts: [], headPt: POINT_1, meters: 0 };
-      if (r <= 0) return { subPts: [pts[0]], headPt: pts[0], meters: 0 };
-      if (r >= 1) return { subPts: pts.slice(), headPt: pts[pts.length - 1], meters: totalMeters };
-
-      const targetDist = totalMeters * r;
-      const subPts = [pts[0]];
-      let headPt = pts[0];
-
-      for (let k = 1; k < pts.length; k++) {
-        if (cumLengths[k] <= targetDist) {
-          subPts.push(pts[k]);
-          headPt = pts[k];
-        } else {
-          const d0 = cumLengths[k - 1];
-          const d1 = cumLengths[k];
-          const frac = d1 > d0 ? (targetDist - d0) / (d1 - d0) : 0;
-          headPt = {
-            lat: pts[k - 1].lat + (pts[k].lat - pts[k - 1].lat) * frac,
-            lng: pts[k - 1].lng + (pts[k].lng - pts[k - 1].lng) * frac
-          };
-          subPts.push(headPt);
-          break;
-        }
-      }
-
-      return { subPts, headPt, meters: targetDist };
-    }
-
-    // ধাপ-১ পথ: পয়েন্ট 1 (index 0) -> ভায়া 1 (1) -> ভায়া 2 (2) -> পয়েন্ট 2 (3)
-    const step1ControlNodes = ROUTE_NODES.slice(0, 4);
-    const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(step1ControlNodes, 18));
-
-    // ধাপ-২ / তৃতীয় ট্রিম পথ: পয়েন্ট 2 (index 3) -> ভায়া 3 (4) -> ভায়া 4 (5) -> ভায়া 5 (6) -> পয়েন্ট 3 (7)
-    const step2ControlNodes = ROUTE_NODES.slice(3, 8);
-    const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
-
-    const FULL_CANAL_PATH = [
-      ...step1Metrics.pts,
-      ...step2Metrics.pts.slice(1)
-    ];
-
-    const step1Meters = step1Metrics.totalMeters;
-    const step2Meters = step2Metrics.totalMeters;
-    const totalCanalMeters = step1Meters + step2Meters;
-
-    function evaluateCanalTrimAt(elapsedSec) {
-      // ১) ০ থেকে ৭ সেকেন্ড: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2
-      if (elapsedSec <= CONFIG.step1EndSec) {
-        const r1 = CONFIG.step1EndSec > 0 ? elapsedSec / CONFIG.step1EndSec : 1;
-        const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
-        return {
-          drawnPts: sampled1.subPts,
-          currentPt: sampled1.headPt,
-          traveledMeters: sampled1.meters,
-          isStayingAtP2: false,
-          reachedPoint2: r1 >= 0.999,
-          reachedPoint3: false
-        };
-      }
-
-      // ২) ৭ সেকেন্ড থেকে ১২ সেকেন্ড: দ্বিতীয় পয়েন্টে এসে ৫ সেকেন্ড স্টে করবে
-      if (elapsedSec <= STEP2_START_SEC) {
-        return {
-          drawnPts: step1Metrics.pts.slice(),
-          currentPt: POINT_2,
-          traveledMeters: step1Meters,
-          isStayingAtP2: true,
-          reachedPoint2: true,
-          reachedPoint3: false
-        };
-      }
-
-      // ৩) ১২ সেকেন্ড থেকে ২৭ সেকেন্ড (১৫ সেকেন্ড সময় নিয়ে): তৃতীয় ট্রিম অংশ (পয়েন্ট 2 -> ভায়া 3, 4, 5 -> শেষ ট্রিম পয়েন্ট)
-      if (elapsedSec <= STEP2_END_SEC) {
-        const moveElapsed = elapsedSec - STEP2_START_SEC;
-        const r2 = CONFIG.step2DurationSec > 0 ? moveElapsed / CONFIG.step2DurationSec : 1;
-        const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
-        const combinedPts = [
-          ...step1Metrics.pts,
-          ...sampled2.subPts.slice(1)
-        ];
-
-        return {
-          drawnPts: combinedPts,
-          currentPt: sampled2.headPt,
-          traveledMeters: step1Meters + sampled2.meters,
-          isStayingAtP2: false,
-          reachedPoint2: true,
-          reachedPoint3: r2 >= 0.999
-        };
-      }
-
-      // ৪) ২৭ সেকেন্ডের পর সম্পূর্ণ লাইন ও শেষ ট্রিম পয়েন্ট স্থির থাকবে
-      return {
-        drawnPts: FULL_CANAL_PATH,
-        currentPt: POINT_3,
-        traveledMeters: totalCanalMeters,
-        isStayingAtP2: false,
-        reachedPoint2: true,
-        reachedPoint3: true
-      };
-    }
-
-    function easeInOutCubic(t) {
-      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    function easeOutQuart(t) {
-      return 1 - Math.pow(1 - t, 4);
-    }
-
-    const cam = {
-      lat: POINT_1.lat,
-      lng: POINT_1.lng,
-      zoom: CONFIG.startZoomZ,
-      rotZ: 0,
-      tiltX: CONFIG.tiltDeg,
-      posZ: 0
-    };
-
-    let autoCameraActive = true;
-
-    function toCanvas(lat, lng) {
-      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
-      const pt = toWorldPx(lat, lng, cam.zoom);
-      return { x: cw / 2 + (pt.x - c.x), y: ch / 2 + (pt.y - c.y) };
-    }
-
-    function projectLatLngToScreen(lat, lng) {
-      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
-      const pt = toWorldPx(lat, lng, cam.zoom);
-      const dx = pt.x - c.x;
-      const dy = pt.y - c.y;
-
-      const sx = dx * CONFIG.steadyScale;
-      const sy = dy * CONFIG.steadyScale;
-
-      const rz = (cam.rotZ * Math.PI) / 180;
-      const rx = sx * Math.cos(rz) - sy * Math.sin(rz);
-      const ry = sx * Math.sin(rz) + sy * Math.cos(rz);
-
-      const tx = (cam.tiltX * Math.PI) / 180;
-      const x3 = rx;
-      const y3 = ry * Math.cos(tx);
-      const z3 = ry * Math.sin(tx) + cam.posZ;
-
-      const denom = Math.max(120, CONFIG.perspectivePx - z3);
-      const persp = CONFIG.perspectivePx / denom;
-
-      return {
-        x: vw / 2 + x3 * persp,
-        y: vh / 2 + y3 * persp
-      };
-    }
-
-    function viewportToLatLng(vx, vy) {
-      const dx = vx - vw / 2;
-      const dy = vy - vh / 2;
-      const rad = (-cam.rotZ * Math.PI) / 180;
-      const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
-      const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
-      return worldPxToLatLng(c.x + rx, c.y + ry, cam.zoom);
-    }
-
-    function zoomAtPoint(deltaZoom, anchorVx, anchorVy) {
-      autoCameraActive = false;
-      const newZoom = Math.max(CONFIG.minZoom, Math.min(CONFIG.maxZoom, cam.zoom + deltaZoom));
-      if (Math.abs(newZoom - cam.zoom) < 0.0001) return;
-
-      const geoUnderMouse = viewportToLatLng(anchorVx, anchorVy);
-      cam.zoom = newZoom;
-
-      const dx = anchorVx - vw / 2;
-      const dy = anchorVy - vh / 2;
-      const rad = (-cam.rotZ * Math.PI) / 180;
-      const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
-      const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-      const newMouseWorld = toWorldPx(geoUnderMouse.lat, geoUnderMouse.lng, cam.zoom);
-      const newCenterGeo = worldPxToLatLng(newMouseWorld.x - rx, newMouseWorld.y - ry, cam.zoom);
-      cam.lat = newCenterGeo.lat;
-      cam.lng = newCenterGeo.lng;
-    }
-
-    const mouse = { dragging: false, lastX: 0, lastY: 0 };
-
-    stage.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const step = e.deltaY < 0 ? 0.55 : -0.55;
-      zoomAtPoint(step, e.clientX, e.clientY);
-    }, { passive: false });
-
-    stage.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      autoCameraActive = false;
-      mouse.dragging = true;
-      mouse.lastX = e.clientX;
-      mouse.lastY = e.clientY;
-      stage.classList.add('dragging');
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!mouse.dragging) return;
-      const dx = e.clientX - mouse.lastX;
-      const dy = e.clientY - mouse.lastY;
-      mouse.lastX = e.clientX;
-      mouse.lastY = e.clientY;
-
-      const rad = (-cam.rotZ * Math.PI) / 180;
-      const rdx = dx * Math.cos(rad) - dy * Math.sin(rad);
-      const rdy = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
-      const moved = worldPxToLatLng(c.x - rdx, c.y - rdy, cam.zoom);
-      cam.lat = moved.lat;
-      cam.lng = moved.lng;
-    });
-
-    window.addEventListener('mouseup', () => {
-      mouse.dragging = false;
-      stage.classList.remove('dragging');
-    });
-
-    function drawTileLayerAtZoom(zLevel) {
-      const ts = CONFIG.tileSize;
-      const factor = Math.pow(2, cam.zoom - zLevel);
-      const centerZ = toWorldPx(cam.lat, cam.lng, zLevel);
-
-      const halfW = (cw / 2) / factor;
-      const halfH = (ch / 2) / factor;
-
-      const minX = Math.floor((centerZ.x - halfW) / ts);
-      const maxX = Math.floor((centerZ.x + halfW) / ts);
-      const minY = Math.max(0, Math.floor((centerZ.y - halfH) / ts));
-      const maxY = Math.min(Math.pow(2, zLevel) - 1, Math.floor((centerZ.y + halfH) / ts));
-      const totalX = Math.pow(2, zLevel);
-
-      for (let ty = minY; ty <= maxY; ty++) {
-        for (let tx = minX; tx <= maxX; tx++) {
-          const wx = ((tx % totalX) + totalX) % totalX;
-          const dx = cw / 2 + (tx * ts - centerZ.x) * factor;
-          const dy = ch / 2 + (ty * ts - centerZ.y) * factor;
-          const size = ts * factor + 0.8;
-
-          const tile = fetchOsmTile(zLevel, wx, ty);
-          if (tile.loaded) {
-            osmCtx.drawImage(tile.img, dx, dy, size, size);
-          } else {
-            for (let pz = zLevel - 1; pz >= Math.max(1, zLevel - 5); pz--) {
-              const pFactor = Math.pow(2, zLevel - pz);
-              const px = Math.floor(wx / pFactor);
-              const py = Math.floor(ty / pFactor);
-              const pTotalX = Math.pow(2, pz);
-              const pWx = ((px % pTotalX) + pTotalX) % pTotalX;
-              const pTile = osmCache.get(`${pz}/${pWx}/${py}`);
-              if (pTile && pTile.loaded && pTile.img.naturalWidth > 0) {
-                const subX = (wx % pFactor) / pFactor;
-                const subY = (ty % pFactor) / pFactor;
-                const sSize = pTile.img.naturalWidth / pFactor;
-                osmCtx.drawImage(
-                  pTile.img,
-                  subX * pTile.img.naturalWidth,
-                  subY * pTile.img.naturalHeight,
-                  sSize,
-                  sSize,
-                  dx,
-                  dy,
-                  size,
-                  size
-                );
-                break;
-              }
-            }
-          }
-        }
-      }
-    }
-
-    function drawOsmTiles() {
-      osmCtx.fillStyle = '#e5e3df';
-      osmCtx.fillRect(0, 0, cw, ch);
-
-      const targetZ = Math.max(1, Math.min(19, Math.round(cam.zoom)));
-      if (targetZ - 3 >= 1) drawTileLayerAtZoom(targetZ - 3);
-      if (targetZ - 2 >= 1) drawTileLayerAtZoom(targetZ - 2);
-      if (targetZ - 1 >= 1) drawTileLayerAtZoom(targetZ - 1);
-      drawTileLayerAtZoom(targetZ);
-    }
-
-    function updateLockedSvgPins() {
-      const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
-      const basePinScale = 0.72 + zoomProgress * 0.88;
-
-      for (let i = 0; i < LOCKED_PLACES.length; i++) {
-        const place = LOCKED_PLACES[i];
-        const el = pinDomItems[i];
-        const s = projectLatLngToScreen(place.lat, place.lng);
-
-        if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) {
-          el.style.display = 'none';
-          continue;
-        }
-
-        const pinScale = Number((basePinScale * (place.sizeMultiplier || 1.0)).toFixed(3));
-
-        el.style.display = 'flex';
-        const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
-        const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
-        const lockedX = Math.round(s.x + tipOffsetX);
+tipOffsetX);
         const lockedY = Math.round(s.y + tipOffsetY);
         el.style.transform = `translate3d(${lockedX}px, ${lockedY}px, 0px) rotate(0deg) scale(${pinScale})`;
       }
@@ -805,8 +86,8 @@
       hudCtx.restore();
     }
 
-    // খালের ট্রিম লাইন: নিচে সাদা সলিড + উপরে হালকা নীলের পানির ঢেউ প্রবাহমান থাকবে
-    function drawCanalWithSkyBlueWaterFlow(pts, timeSec) {
+    // নিচে সাদা সলিড ট্রিম লাইন + উপরে নীল কালারের পানির প্রবাহ/ঢেউ
+    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec) {
       if (pts.length < 2) return;
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
 
@@ -818,44 +99,44 @@
         }
       };
 
-      // ১. নিচের স্তর: সাদা সলিড ট্রিম লাইন (হালকা ছায়াসহ যাতে ম্যাপে স্পষ্ট দেখা যায়)
+      // ১. নিচের স্তর: সম্পূর্ণ সলিড সাদা ট্রিম লাইন (কোনো ড্যাশ নেই, একদম সলিড)
       geoCtx.save();
+      geoCtx.setLineDash([]);
       geoCtx.strokeStyle = CONFIG.canalWhiteColor;
       geoCtx.lineWidth = CONFIG.canalWhiteWidth;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
-      geoCtx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+      geoCtx.shadowColor = 'rgba(15, 23, 42, 0.42)';
       geoCtx.shadowBlur = 4;
       tracePath();
       geoCtx.stroke();
       geoCtx.restore();
 
-      // ২. মাঝের স্তর: হালকা আকাশি-নীল পানির ভিত্তি আভা
+      // ২. সাদা সলিড লাইনের ঠিক উপরে নীল কালারের পানির ধারাবাহিক প্রবাহ
       geoCtx.save();
-      geoCtx.strokeStyle = CONFIG.waterBlueBaseColor;
-      geoCtx.lineWidth = CONFIG.waterBlueWaveWidth + 1.4;
+      geoCtx.setLineDash([]);
+      geoCtx.strokeStyle = CONFIG.canalBlueFlowColor;
+      geoCtx.lineWidth = CONFIG.canalBlueFlowWidth;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
+      geoCtx.globalAlpha = 0.72;
       tracePath();
       geoCtx.stroke();
       geoCtx.restore();
 
-      // ৩. উপরের স্তর: হালকা নীলের প্রবহমান পানির ঢেউ
+      // ৩. প্রবাহমান নীল পানির ঢেউ (এনিমেটেড ড্যাশ ও ঢেউয়ের স্পন্দন)
       geoCtx.save();
-      geoCtx.strokeStyle = CONFIG.waterBlueWaveColor;
-      geoCtx.lineWidth = CONFIG.waterBlueWaveWidth;
+      geoCtx.strokeStyle = '#93c5fd';
+      geoCtx.lineWidth = 2.1;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
-      geoCtx.setLineDash([12, 8]);
-      geoCtx.lineDashOffset = -(timeSec * 38);
-      geoCtx.shadowColor = 'rgba(56, 189, 248, 0.65)';
-      geoCtx.shadowBlur = 3;
+      geoCtx.setLineDash([14, 10]);
+      geoCtx.lineDashOffset = -(timeSec * 46);
       tracePath();
       geoCtx.stroke();
       geoCtx.restore();
     }
 
-    // প্রতিটি পয়েন্টে ওয়েভ লক হয়ে বসবে
     function drawLockedPointWaveHUD(pt, timeSec, alpha = 1, isHighlighted = false) {
       if (alpha <= 0.01) return;
       const s = projectLatLngToScreen(pt.lat, pt.lng);
@@ -879,9 +160,8 @@
         hudCtx.stroke();
       });
 
-      // লকড পয়েন্ট কোর বিন্দু
       hudCtx.globalAlpha = alpha;
-      hudCtx.fillStyle = isHighlighted ? '#facc15' : '#38bdf8';
+      hudCtx.fillStyle = isHighlighted ? '#facc15' : '#2563eb';
       hudCtx.strokeStyle = '#0f172a';
       hudCtx.lineWidth = 2.0;
       hudCtx.beginPath();
@@ -972,7 +252,6 @@
       ctx.restore();
     }
 
-    // ট্রিম পয়েন্টে আসার সাথে সাথে পয়েন্ট দ্বারা উপরে এরিয়ার নাম ও নিচে কিমি শো করার কলআউট
     function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -992,13 +271,11 @@
       const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
       const textPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.55) : 0;
 
-      // পয়েন্ট বিন্দু হাইলাইট
       hudCtx.fillStyle = CONFIG.lilacLeaderColor;
       hudCtx.beginPath();
       hudCtx.arc(0, 0, 3.4, 0, Math.PI * 2);
       hudCtx.fill();
 
-      // কলআউট লিডার লাইন
       hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
       hudCtx.lineWidth = 2.0;
       hudCtx.lineCap = 'round';
@@ -1015,7 +292,6 @@
       if (textPart > 0) {
         const txLeft = elbowX + 2;
 
-        // উপরে এরিয়ার নাম
         hudCtx.globalAlpha = p * textPart;
         hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
         hudCtx.textAlign = 'left';
@@ -1027,7 +303,6 @@
         hudCtx.fillStyle = '#0f172a';
         hudCtx.fillText(areaTitleText, txLeft, elbowY - 5);
 
-        // নিচে কিমি
         hudCtx.font = '700 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textAlign = 'left';
         hudCtx.textBaseline = 'top';
@@ -1063,8 +338,7 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      // নিচে সাদা সলিড + উপরে হালকা নীলের পানির ঢেউ প্রবাহমান
-      drawCanalWithSkyBlueWaterFlow(drawnPathPts, currentElapsedSec);
+      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec);
 
       updateLockedSvgPins();
 
@@ -1099,29 +373,21 @@
       const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      // প্রতিটি পয়েন্টে ওয়েভ লক হয়ে বসবে:
-      // ১) পয়েন্ট ১-এ স্থায়ীভাবে লকড ওয়েভ
       drawLockedPointWaveHUD(POINT_1, currentElapsedSec, 1, false);
 
-      // ২) দ্বিতীয় পয়েন্টে পৌঁছানোর পর সেখানে লকড ওয়েভ বসে থাকবে (স্টে চলাকালীন হাইলাইটসহ)
       if (point2WaveAlpha > 0) {
         drawLockedPointWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isStayingAtPoint2);
       }
 
-      // ৩) শেষ ট্রিম পয়েন্টে পৌঁছানোর পর সেখানে লকড ওয়েভ বসে থাকবে
       if (point3WaveAlpha > 0) {
         drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, true);
       }
 
-      // চলমান ট্রিম হেডের সাথে ওয়েভ (যখন পয়েন্ট ২ বা ৩-এ লক হয়ে স্থির অবস্থায় নেই)
       if (currentHeadPt && !isStayingAtPoint2 && currentElapsedSec < STEP2_END_SEC) {
         drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, false);
       }
 
-      // দ্বিতীয় ট্রিম কলআউট: "কাদুটি বাজার ব্রীজ" + কিমি
       drawPureLineCallout(POINT_2, CALLOUT_1_TITLE, step1Km, callout1Reveal);
-
-      // শেষ ট্রিম কলআউট: "কাদুট-চাঁদসার মাঠ" + মোট কিমি
       drawPureLineCallout(POINT_3, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
 
@@ -1163,11 +429,9 @@
       isStayingAtPoint2 = trimState.isStayingAtP2;
       currentTraveledMeters = trimState.traveledMeters;
 
-      // প্রথম ২৭ সেকেন্ড জুড়ে মূল ক্যামেরা রোটেশন; পরের ১০ সেকেন্ডে +25deg ব্যাক রোটেশন
       const mainMoveProg = Math.min(1, elapsed / STEP2_END_SEC);
       const mainMoveEase = easeInOutCubic(mainMoveProg);
 
-      // শীর্ষ টাইটেল ১ ও ২
       topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 1.3) : 0;
       if (elapsed <= 6.2) {
         topBanner1Fade = 1;
@@ -1176,7 +440,6 @@
       }
       topBanner2Reveal = elapsed >= 12.5 ? Math.min(1, (elapsed - 12.5) / 1.2) : 0;
 
-      // দ্বিতীয় পয়েন্টে পৌঁছানোর সাথে সাথে (7.0s থেকে) লকড ওয়েভ ও "কাদুটি বাজার ব্রীজ" কলআউট প্রকাশ পাবে
       if (elapsed >= CONFIG.step1EndSec) {
         point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.45);
         callout1Reveal = Math.min(1, (elapsed - CONFIG.step1EndSec) / 1.0);
@@ -1185,7 +448,6 @@
         callout1Reveal = 0;
       }
 
-      // শেষ ট্রিম পয়েন্টে পৌঁছানোর সাথে সাথে (27.0s থেকে) লকড ওয়েভ ও "কাদুট-চাঁদসার মাঠ" কলআউট প্রকাশ পাবে
       if (elapsed >= STEP2_END_SEC) {
         point3WaveAlpha = Math.min(1, (elapsed - STEP2_END_SEC) / 0.45);
         callout2Reveal = Math.min(1, (elapsed - STEP2_END_SEC) / 1.0);
@@ -1195,24 +457,20 @@
       }
 
       if (autoCameraActive) {
-        // ক্যামেরা ট্রিম মোভমেন্টের বর্তমান অগ্রভাগ (currentHeadPt) কে একদম স্ক্রিনের সেন্টারে রেখে ফলো করবে
+        // ক্যামেরা ট্রিম মোভমেন্টের বর্তমান অগ্রভাগকে (currentHeadPt) সর্বদা স্ক্রিনের সেন্টারে লক করে ফলো করবে
         cam.lat = currentHeadPt.lat;
         cam.lng = currentHeadPt.lng;
 
         if (elapsed <= CONFIG.step1EndSec) {
-          // 0s -> 7s: পয়েন্ট ১ থেকে পয়েন্ট ২ পর্যন্ত জুম বৃদ্ধি ও সেন্টার ফলো
           const p1Ease = easeInOutCubic(elapsed / CONFIG.step1EndSec);
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
         } else if (elapsed <= STEP2_START_SEC) {
-          // 7s -> 12s: দ্বিতীয় পয়েন্ট স্ক্রিনের সেন্টারে লক হয়ে ৫ সেকেন্ড স্টে করবে
           cam.zoom = CONFIG.midRiseZoomZ;
         } else if (elapsed <= STEP2_END_SEC) {
-          // 12s -> 27s (১৫ সেকেন্ড): তৃতীয় ট্রিমের অগ্রভাগকে স্ক্রিনের সেন্টারে রেখে ফলো করবে
           const p2Prog = (elapsed - STEP2_START_SEC) / CONFIG.step2DurationSec;
           const p2Ease = easeInOutCubic(p2Prog);
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
         } else {
-          // 27s -> 37s: শেষ ট্রিম পয়েন্ট স্ক্রিনের সেন্টারে স্থির থাকবে
           cam.zoom = CONFIG.finalTargetZoomZ;
         }
 
@@ -1220,10 +478,16 @@
           ? CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase)
           : 0;
 
-        const rotAfterEnd = elapsed > STEP2_END_SEC
-          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - STEP2_END_SEC) / CONFIG.tailHoldSec)
-          : 0;
-        cam.rotZ = CONFIG.finalRotationDeg * mainMoveEase + rotAfterEnd;
+        // মূল রোটেশন (0s -> 27s) এবং শেষ পজিশানে (27s -> 37s) 25 ডিগ্রী ঘুরে আবার পজিশানে ফিরে আসা
+        const baseRotZ = CONFIG.finalRotationDeg * mainMoveEase;
+        let endSwingRotZ = 0;
+        if (elapsed > STEP2_END_SEC) {
+          const tailProg = Math.min(1, (elapsed - STEP2_END_SEC) / CONFIG.tailHoldSec);
+          // 0 -> 1 -> 0 মসৃণ দোল/রোটেট হয়ে নিজ পজিশানে ফিরে আসবে
+          const returnWave = Math.sin(Math.PI * easeInOutCubic(tailProg));
+          endSwingRotZ = CONFIG.endSpotSwingDeg * returnWave;
+        }
+        cam.rotZ = baseRotZ + endSwingRotZ;
         cam.tiltX = CONFIG.tiltDeg;
       }
 
@@ -1245,7 +509,7 @@
       cam.lat = POINT_3.lat;
       cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
+      cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
     });
@@ -1267,7 +531,7 @@
       cam.lat = POINT_3.lat;
       cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
+      cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
     });
