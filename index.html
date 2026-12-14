@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Locked SVG Pins (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Boxless Locked SVG Pins (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,7 +33,7 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
-    /* কোঅর্ডিনেট বরাবর লকড SVG পিন ও ডান পাশের নাম লেয়ার (কোনো ট্রিম বা ওয়েভ ছাড়া) */
+    /* কোঅর্ডিনেট বরাবর লকড SVG পিন ও ডান পাশের নাম লেয়ার (বক্স ছাড়া শুধু লেখা) */
     #pinsLayer {
       position: fixed;
       left: 0; top: 0;
@@ -59,17 +59,21 @@
     }
 
     .locked-pin-label {
-      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে */
+      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে, কোনো বক্স ছাড়া শুধু লেখা */
       margin-left: 14.4px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       color: #0f172a;
-      background: rgba(255, 255, 255, 0.92);
-      padding: 2px 7px;
-      border-radius: 4px;
-      border: 1px solid rgba(15, 23, 42, 0.16);
+      background: transparent;
+      border: none;
+      padding: 0;
       white-space: nowrap;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+      text-shadow:
+        -1.5px -1.5px 0 rgba(255, 255, 255, 0.95),
+         1.5px -1.5px 0 rgba(255, 255, 255, 0.95),
+        -1.5px  1.5px 0 rgba(255, 255, 255, 0.95),
+         1.5px  1.5px 0 rgba(255, 255, 255, 0.95),
+         0px    0px   4px rgba(255, 255, 255, 0.95);
     }
 
     #hudCanvas {
@@ -130,12 +134,12 @@
     // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো (প্রয়োজনে এখানে যোগ করবেন)
     const VIA_POINTS = [];
 
-    // শুধুমাত্র লকড লোকেশন পিন ও ডান পাশে নাম (এগুলোতে কোনো ট্রিম বা ওয়েভ হবে না)
+    // লকড লোকেশন পিন ও ডান পাশে নাম (ডানের পাইকেরকরতলা ও কাদুট বাজার আরও 10% ছোট = 0.90)
     const LOCKED_PLACES = [
-      { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা' },
-      { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ' },
-      { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ' },
-      { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার' }
+      { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
+      { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ', sizeMultiplier: 1.00 },
+      { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ', sizeMultiplier: 1.00 },
+      { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার', sizeMultiplier: 0.90 }
     ];
 
     // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
@@ -153,7 +157,7 @@
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      startZoomZ: 14.5,             // শুরুতে আশেপাশের পিনগুলোসহ দৃশ্যমান জুম
+      startZoomZ: 14.5,
       midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
       tiltDeg: 45,
@@ -194,8 +198,9 @@
       svg.setAttribute('height', String(CONFIG.pinHeightPx));
       svg.setAttribute('viewBox', '0 0 24 30');
 
+      // পিনের নিচের মাথা ঠিক মাঝ বরাবর (x=12, y=30) কোঅর্ডিনেটে লকড থাকবে
       const bodyPath = document.createElementNS(svgNS, 'path');
-      bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 28.5 12 28.5C12 28.5 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
+      bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 30 12 30C12 30 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
       bodyPath.setAttribute('fill', '#ffffff');
       bodyPath.setAttribute('stroke', '#475569');
       bodyPath.setAttribute('stroke-width', '1.8');
@@ -324,7 +329,6 @@
       return out;
     }
 
-    // ট্রিম লাইন কেবল POINT_1 (চান্দিনা উপজেলা বর্ডার লাইন) থেকে POINT_2 (কাদুটি বাজার ব্রীজ) পর্যন্ত
     const controlPoints = [POINT_1, ...VIA_POINTS, POINT_2];
     const canalBendPath = buildSmoothBendPath(controlPoints, 16);
 
@@ -521,10 +525,10 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // লকড SVG পিন ও ডান পাশে নাম (জুম বাড়ার সাথে সাথে ছোট থেকে বড় হয়)
+    // পিনের নিচের মাথা ঠিক কোঅর্ডিনেট বরাবর মাঝখানে লক; কাদুট বাজার ও পাইকেরকরতলা 10% ছোট
     function updateLockedSvgPins() {
       const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
-      const pinScale = 0.72 + zoomProgress * 0.88;
+      const basePinScale = 0.72 + zoomProgress * 0.88;
 
       for (let i = 0; i < LOCKED_PLACES.length; i++) {
         const place = LOCKED_PLACES[i];
@@ -536,7 +540,10 @@
           continue;
         }
 
+        const pinScale = basePinScale * (place.sizeMultiplier || 1.0);
+
         el.style.display = 'flex';
+        // SVG-এর নিচের মাথা ঠিক মাঝ বরাবর (pinWidthPx * 0.5) এবং তলায় (pinHeightPx) কোঅর্ডিনেটে লকড
         const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
         const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
         el.style.transform = `translate(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px) scale(${pinScale.toFixed(3)})`;
@@ -736,7 +743,6 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      // শুধুমাত্র POINT_1 থেকে POINT_2 পর্যন্ত খালের ট্রিম লাইন
       if (canalBendPath.length > 1 && trimRatio > 0) {
         const scr = canalBendPath.map((p) => toCanvas(p.lat, p.lng));
         let totalPx = 0;
@@ -805,7 +811,6 @@
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      // শুধুমাত্র POINT_1 ও POINT_2-এ ৩-কালার ওয়েভ ও কলআউট
       drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
       if (secondWaveAlpha > 0) {
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
