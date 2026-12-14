@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Reversing Tile Titles (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Fast Sweep Titles (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -582,16 +582,16 @@
       hudCtx.restore();
     }
 
-    // টাইটেল রেন্ডারার: কোনো ফেড-আউট ছাড়াই যেভাবে আসবে সেভাবে চলে যাবে, এবং শেষের শব্দে হলুদ সুইপ হাইলাইট বহাল থাকবে
-    function drawReversibleTileTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, highlightProgress01, fontSizePx, highlightLastWordAsBox, animMode = 'tileSlideMirror') {
-      if (progress01 <= 0.002) return;
+    // শীর্ষ টাইটেলের দ্রুত শব্দ-সুইপ অ্যানিমেশন + শেষের শব্দে হলুদ হাইলাইট
+    function drawFastSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
+      if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
-      const easeT = easeOutQuart(p);
-      const hlSweepT = easeOutQuart(Math.max(0, Math.min(1, highlightProgress01)));
+      const fAlpha = Math.max(0, Math.min(1, fadeAlpha));
       const words = titleText.trim().split(/\s+/);
       if (words.length === 0) return;
 
       ctx.save();
+      ctx.globalAlpha = fAlpha;
       ctx.font = `800 ${fontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
@@ -608,27 +608,6 @@
         startX = anchorX - totalWidth;
       }
 
-      const blockCenterX = startX + totalWidth / 2;
-      const blockCenterY = baselineY - fontSizePx * 0.45;
-
-      if (animMode === 'tileSlideMirror') {
-        // Tile Slide Mirror: অনুভূমিক মিরর ফ্লিপ (-1 থেকে +1) ও ডান পাশ থেকে স্লাইড ইন/আউট (কোনো ফেড ছাড়াই)
-        const mirrorScaleX = -1 + 2 * easeT;
-        const slideOffsetX = (1 - easeT) * (vw * 0.65);
-        ctx.translate(blockCenterX + slideOffsetX, blockCenterY);
-        ctx.scale(mirrorScaleX, 1);
-        ctx.translate(-blockCenterX, -blockCenterY);
-      } else {
-        // Tile Zoom Out: বড় স্কেল থেকে জুম আউট হয়ে 1.0x আকারে বসা এবং আবার রিভার্স Tile Zoom Out হয়ে চলে যাওয়া
-        const zoomOutScale = 4.20 - 3.20 * easeT;
-        ctx.translate(blockCenterX, blockCenterY);
-        ctx.scale(zoomOutScale, zoomOutScale);
-        ctx.translate(-blockCenterX, -blockCenterY);
-      }
-
-      // কোনো ফেড-আউট থাকবে না—সম্পূর্ণ সলিড অপাসিটি
-      ctx.globalAlpha = 1;
-
       let curX = startX;
       const n = words.length;
       const strokeW = Math.max(2.4, fontSizePx * 0.14);
@@ -638,33 +617,45 @@
         const wWidth = wordWidths[i];
         const isLastWord = i === n - 1 && highlightLastWordAsBox;
 
-        if (isLastWord) {
-          const padX = 4;
-          const boxX = curX - padX;
-          const boxY = baselineY - fontSizePx * 1.05;
-          const boxW = wWidth + padX * 2;
-          const boxH = fontSizePx * 1.16;
+        // দ্রুত সুইপ টাইমিং
+        const sliceStart = (i / n) * 0.52;
+        const sliceEnd = sliceStart + 0.36;
+        const rawT = Math.max(0, Math.min(1, (p - sliceStart) / (sliceEnd - sliceStart)));
+        const easeT = easeOutQuart(rawT);
 
-          // শেষের শব্দে হলুদ সুইপ হাইলাইট বক্স
-          if (hlSweepT > 0.005) {
+        if (easeT > 0.005) {
+          ctx.save();
+          const clipTop = baselineY - fontSizePx * 1.35;
+          const clipHeight = fontSizePx * 1.65;
+          const sweepXOffset = (1 - easeT) * -14;
+
+          ctx.beginPath();
+          ctx.rect(curX - 6, clipTop, (wWidth + 12) * easeT, clipHeight);
+          ctx.clip();
+
+          ctx.globalAlpha = fAlpha * Math.min(1, easeT * 1.3);
+
+          if (isLastWord) {
+            const padX = 4;
+            const boxX = curX - padX;
+            const boxY = baselineY - fontSizePx * 1.05;
+            const boxW = wWidth + padX * 2;
+            const boxH = fontSizePx * 1.16;
+
             ctx.fillStyle = CONFIG.yellowBoxHighlight;
-            ctx.fillRect(boxX, boxY, boxW * hlSweepT, boxH);
+            ctx.fillRect(boxX, boxY, boxW * easeT, boxH);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(word, curX + sweepXOffset, baselineY);
+          } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.lineWidth = strokeW;
+            ctx.strokeText(word, curX + sweepXOffset, baselineY);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(word, curX + sweepXOffset, baselineY);
           }
 
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-          ctx.lineWidth = strokeW * (1 - hlSweepT);
-          if (hlSweepT < 0.95) {
-            ctx.strokeText(word, curX, baselineY);
-          }
-
-          ctx.fillStyle = '#0f172a';
-          ctx.fillText(word, curX, baselineY);
-        } else {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-          ctx.lineWidth = strokeW;
-          ctx.strokeText(word, curX, baselineY);
-          ctx.fillStyle = '#0f172a';
-          ctx.fillText(word, curX, baselineY);
+          ctx.restore();
         }
 
         curX += wWidth + spaceW;
@@ -673,7 +664,8 @@
       ctx.restore();
     }
 
-    function drawPureLineCallout(pt, titleText, kmValue, revealProgress, titleAnimMode = 'tileSlideMirror') {
+    // কলআউটের উপরের বা নিচের লেখায় কোনো পরিবর্তন নেই
+    function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
@@ -708,24 +700,20 @@
       if (textPart > 0) {
         const txLeft = elbowX + 2;
 
-        drawReversibleTileTitle(
-          hudCtx,
-          titleText,
-          txLeft,
-          elbowY - 5,
-          'left',
-          textPart,
-          0,
-          CONFIG.calloutTitleFontSizePx,
-          false,
-          titleAnimMode
-        );
-
         hudCtx.globalAlpha = p * textPart;
+        hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+        hudCtx.textAlign = 'left';
+        hudCtx.textBaseline = 'bottom';
+        hudCtx.lineJoin = 'round';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        hudCtx.lineWidth = 3.2;
+        hudCtx.strokeText(titleText, txLeft, elbowY - 5);
+        hudCtx.fillStyle = '#0f172a';
+        hudCtx.fillText(titleText, txLeft, elbowY - 5);
+
         hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textAlign = 'left';
         hudCtx.textBaseline = 'top';
-        hudCtx.lineJoin = 'round';
         hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
         hudCtx.lineWidth = 3;
         hudCtx.strokeText(kmText, txLeft, elbowY + 5);
@@ -737,10 +725,9 @@
     }
 
     let trimRatio = 0;
-    let topBanner1Progress = 0;
-    let topBanner1Highlight = 0;
-    let topBanner2Progress = 0;
-    let topBanner2Highlight = 0;
+    let topBanner1Reveal = 0;
+    let topBanner1Fade = 1;
+    let topBanner2Reveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
     let secondWaveAlpha = 0;
@@ -796,32 +783,28 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // ১ম শীর্ষ টাইটেল: 2+2 = 4 সেকেন্ড অবস্থান (2.0s - 6.0s), কোনো ফেড-আউট ছাড়া Tile Slide Mirror এ আসা ও যাওয়া + শেষের শব্দে হলুদ সুইপ হাইলাইট
-      drawReversibleTileTitle(
+      drawFastSweepTitle(
         hudCtx,
         TOP_TITLE_1,
         vw / 2,
         CONFIG.topOffsetPx,
         'center',
-        topBanner1Progress,
-        topBanner1Highlight,
+        topBanner1Reveal,
         CONFIG.topTitleFontSizePx,
         true,
-        'tileSlideMirror'
+        topBanner1Fade
       );
 
-      // ২য় শীর্ষ টাইটেল: ৫ সেকেন্ড পর (11.0s থেকে) Tile Zoom Out হয়ে আসা ও Tile Zoom Out হয়ে চলে যাওয়া + শেষের শব্দে হলুদ সুইপ হাইলাইট
-      drawReversibleTileTitle(
+      drawFastSweepTitle(
         hudCtx,
         TOP_TITLE_2,
         vw / 2,
         CONFIG.topOffsetPx,
         'center',
-        topBanner2Progress,
-        topBanner2Highlight,
+        topBanner2Reveal,
         CONFIG.topTitleFontSizePx,
         true,
-        'tileZoomOut'
+        1
       );
 
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
@@ -832,8 +815,8 @@
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
 
-      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal, 'tileSlideMirror');
-      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal, 'tileZoomOut');
+      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
+      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
 
     let elapsed = 0, lastTs = null;
@@ -842,10 +825,9 @@
       elapsed = 0;
       lastTs = null;
       trimRatio = 0;
-      topBanner1Progress = 0;
-      topBanner1Highlight = 0;
-      topBanner2Progress = 0;
-      topBanner2Highlight = 0;
+      topBanner1Reveal = 0;
+      topBanner1Fade = 1;
+      topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
       secondWaveAlpha = 0;
@@ -866,41 +848,16 @@
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      // ১ম টাইটেল: 2.0s থেকে শুরু হয়ে মোট 2+2 = 4.0s অবস্থান (2.0s - 6.0s), কোনো ফেড-আউট নেই
-      // 2.0s - 3.0s: Tile Slide Mirror হয়ে প্রবেশ
-      // 3.0s - 5.0s: স্থির অবস্থান (শেষের শব্দে হলুদ সুইপ হাইলাইট সহ)
-      // 5.0s - 6.0s: যেভাবে এসেছিল সেভাবে Tile Slide Mirror হয়ে প্রস্থান
-      if (elapsed >= 2.0 && elapsed <= 6.0) {
-        if (elapsed < 3.0) {
-          topBanner1Progress = (elapsed - 2.0) / 1.0;
-        } else if (elapsed <= 5.0) {
-          topBanner1Progress = 1;
-        } else {
-          topBanner1Progress = 1 - (elapsed - 5.0) / 1.0;
-        }
-        topBanner1Highlight = elapsed >= 2.6 ? Math.min(1, (elapsed - 2.6) / 0.7) : 0;
+      // ১ম টাইটেলের দ্রুত সুইপ ও ফেড আউট
+      topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 1.3) : 0;
+      if (elapsed <= 6.2) {
+        topBanner1Fade = 1;
       } else {
-        topBanner1Progress = 0;
-        topBanner1Highlight = 0;
+        topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
 
-      // ১ম টাইটেল চলে যাওয়ার (6.0s) ৫ সেকেন্ড পর অর্থাৎ 11.0s থেকে ২য় টাইটেল শুরু:
-      // 11.0s - 12.2s: Tile Zoom Out হয়ে প্রবেশ
-      // 12.2s - 14.5s: স্থির অবস্থান (শেষের শব্দে হলুদ সুইপ হাইলাইট সহ)
-      // 14.5s - 15.7s: আবার রিভার্স Tile Zoom Out হয়ে প্রস্থান
-      if (elapsed >= 11.0 && elapsed <= 15.7) {
-        if (elapsed < 12.2) {
-          topBanner2Progress = (elapsed - 11.0) / 1.2;
-        } else if (elapsed <= 14.5) {
-          topBanner2Progress = 1;
-        } else {
-          topBanner2Progress = 1 - (elapsed - 14.5) / 1.2;
-        }
-        topBanner2Highlight = elapsed >= 11.7 ? Math.min(1, (elapsed - 11.7) / 0.7) : 0;
-      } else if (topBanner2Progress !== 1 || elapsed < 15.7) {
-        topBanner2Progress = 0;
-        topBanner2Highlight = 0;
-      }
+      // ২য় টাইটেলের দ্রুত সুইপ
+      topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 1.2) : 0;
 
       if (elapsed <= CONFIG.firstPhaseSec) {
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
@@ -957,10 +914,9 @@
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
       trimRatio = 1;
-      topBanner1Progress = 0;
-      topBanner1Highlight = 0;
-      topBanner2Progress = 1;
-      topBanner2Highlight = 1;
+      topBanner1Reveal = 1;
+      topBanner1Fade = 0;
+      topBanner2Reveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
       secondWaveAlpha = 1;
