@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 20px Sequential Titles with Fade Out (20s)</title>
+  <title>OpenStreetMap - Smooth Sweep Titles & Target Wave Continuity (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -75,18 +75,23 @@
       return val;
     }
 
-    // প্রথম কোঅর্ডিনেট ও দ্বিতীয় টার্গেট কোঅর্ডিনেট
+    // প্রথম, দ্বিতীয় ও তৃতীয় টার্গেট কোঅর্ডিনেট
     const POINT_1 = {
       lat: dms(23, 24, 4.89, 'N'),
       lng: dms(90, 58, 11.76, 'E')
     };
 
     const POINT_2 = {
+      lat: dms(23, 24, 1.56, 'N'),
+      lng: dms(90, 58, 1.83, 'E')
+    };
+
+    const POINT_3 = {
       lat: dms(23, 23, 58.24, 'N'),
       lng: dms(90, 57, 51.90, 'E')
     };
 
-    // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
+    // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
     // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
@@ -94,6 +99,7 @@
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
+    const CALLOUT_3_TITLE = 'খাল প্রান্ত পয়েন্ট';
 
     const CONFIG = {
       firstPhaseSec: 10.0,
@@ -227,7 +233,7 @@
       return out;
     }
 
-    const controlPoints = [POINT_1, ...VIA_POINTS, POINT_2];
+    const controlPoints = [POINT_1, POINT_2, ...VIA_POINTS, POINT_3];
     const canalBendPath = buildSmoothBendPath(controlPoints, 16);
 
     let totalCanalMeters = 0;
@@ -239,8 +245,9 @@
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
 
-    function easeOutCubic(t) {
-      return 1 - Math.pow(1 - t, 3);
+    // আরও স্মুথ সুইপের জন্য কোয়ার্টিক ইজ-আউট
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
     }
 
     const cam = {
@@ -457,8 +464,7 @@
     }
 
     /**
-     * শব্দে-শব্দে ডানে সুইপ অ্যানিমেশন + সামগ্রিক ফেড (fadeAlpha)।
-     * highlightLastWordAsBox = true হলে শেষ শব্দের পুরো অংশজুড়ে হলুদ বক্স হাইলাইট সুইপ হয়।
+     * স্মুথ শব্দ-সুইপ অ্যানিমেশন + শেষ শব্দে হলুদ বক্স হাইলাইট সুইপ (শুধু শীর্ষ টাইটেলের জন্য)।
      */
     function drawWordSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
       if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
@@ -494,22 +500,22 @@
         const wWidth = wordWidths[i];
         const isLastWord = i === n - 1 && highlightLastWordAsBox;
 
-        const sliceStart = (i / n) * 0.72;
-        const sliceEnd = sliceStart + 0.36;
+        const sliceStart = (i / n) * 0.68;
+        const sliceEnd = sliceStart + 0.42;
         const rawT = Math.max(0, Math.min(1, (p - sliceStart) / (sliceEnd - sliceStart)));
-        const easeT = easeOutCubic(rawT);
+        const easeT = easeOutQuart(rawT);
 
-        if (easeT > 0.01) {
+        if (easeT > 0.005) {
           ctx.save();
           const clipTop = baselineY - fontSizePx * 1.35;
           const clipHeight = fontSizePx * 1.65;
-          const sweepXOffset = (1 - easeT) * -16;
+          const sweepXOffset = (1 - easeT) * -12;
 
           ctx.beginPath();
           ctx.rect(curX - 6, clipTop, (wWidth + 12) * easeT, clipHeight);
           ctx.clip();
 
-          ctx.globalAlpha = fAlpha * easeT;
+          ctx.globalAlpha = fAlpha * Math.min(1, easeT * 1.25);
 
           if (isLastWord) {
             const padX = 4;
@@ -609,7 +615,9 @@
     let topBanner2Reveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
+    let callout3Reveal = 0;
     let secondWaveAlpha = 0;
+    let thirdWaveAlpha = 0;
 
     function applyCamera3DTransform() {
       mapWorld.style.transform =
@@ -660,7 +668,7 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // ১ম টাইটেল: 0.4s থেকে 3.2s সুইপ; শেষ হওয়ার 1s পর (4.2s থেকে 4.8s) ফেড আউট
+      // ১ম টাইটেল: 2.0s-এ শুরু, 2.2s সুইপ (4.2s-এ শেষ), 2.0s স্থায়ী থেকে 6.2s-6.8s ফেড আউট
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_1,
@@ -673,7 +681,7 @@
         topBanner1Fade
       );
 
-      // ২য় টাইটেল: ১ম টাইটেল ফেড আউট হওয়ার পর (4.9s থেকে) ঠিক একই অবস্থানে সুইপ
+      // ২য় টাইটেল: ফেড আউটের (6.8s) পর 2.0s বিরতি নিয়ে 8.8s থেকে একই অবস্থানে শুরু
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_2,
@@ -689,13 +697,18 @@
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
       const totalKm = totalCanalMeters / 1000;
 
+      // ১ম, ২য় ও ৩য় টার্গেটের ওয়েভ
       drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
       if (secondWaveAlpha > 0) {
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
+      if (thirdWaveAlpha > 0) {
+        drawThreeColorWaveHUD(POINT_3, currentElapsedSec, thirdWaveAlpha);
+      }
 
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
-      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
+      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm * 0.5, callout2Reveal);
+      drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
     }
 
     let elapsed = 0, lastTs = null;
@@ -709,7 +722,9 @@
       topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
+      callout3Reveal = 0;
       secondWaveAlpha = 0;
+      thirdWaveAlpha = 0;
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
@@ -727,18 +742,26 @@
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      // ১ম টাইটেল: 0.4s থেকে 3.2s পর্যন্ত সুইপ (3.2s-এ শেষ)
-      topBanner1Reveal = elapsed >= 0.4 ? Math.min(1, (elapsed - 0.4) / 2.8) : 0;
-
-      // ১ম টাইটেল শেষ হওয়ার (3.2s) 1 সেকেন্ড পর অর্থাৎ 4.2s থেকে ফেড আউট শুরু (4.2s - 4.8s)
-      if (elapsed <= 4.2) {
+      // ১ম টাইটেল: 2.0s-এ শুরু -> 4.2s-এ শেষ -> 6.2s পর্যন্ত 2s স্থায়ী -> 6.2s-6.8s ফেড আউট
+      topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 2.2) : 0;
+      if (elapsed <= 6.2) {
         topBanner1Fade = 1;
       } else {
-        topBanner1Fade = Math.max(0, 1 - (elapsed - 4.2) / 0.6);
+        topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
 
-      // ১ম টাইটেল ফেড আউট হওয়ার পর (4.9s থেকে) ঠিক একই অবস্থানে ২য় টাইটেল শুরু (4.9s - 7.1s)
-      topBanner2Reveal = elapsed >= 4.9 ? Math.min(1, (elapsed - 4.9) / 2.2) : 0;
+      // ১ম টাইটেল ফেড আউট (6.8s) হওয়ার 2.0s পর অর্থাৎ 8.8s থেকে ২য় টাইটেল শুরু
+      topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 2.0) : 0;
+
+      // ২য় টার্গেটের ওয়েভ 10.0s থেকে শুরু হয়ে ৩য় টার্গেটে যাওয়ার আগ পর্যন্ত (18.5s) চলমান থাকবে
+      if (elapsed >= 10.0 && elapsed < 18.5) {
+        secondWaveAlpha = Math.min(1, (elapsed - 10.0) / 0.6);
+      } else {
+        secondWaveAlpha = 0;
+      }
+
+      // ৩য় টার্গেটে পৌঁছানোর সময় (18.5s) ৩য় ওয়েভ শুরু
+      thirdWaveAlpha = elapsed >= 18.5 ? Math.min(1, (elapsed - 18.5) / 0.6) : 0;
 
       if (elapsed <= CONFIG.firstPhaseSec) {
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
@@ -747,7 +770,7 @@
         trimRatio = p1Ease * 0.40;
         callout1Reveal = elapsed >= 8.2 ? Math.min(1, (elapsed - 8.2) / 1.8) : 0;
         callout2Reveal = 0;
-        secondWaveAlpha = 0;
+        callout3Reveal = 0;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat;
@@ -760,12 +783,13 @@
 
         trimRatio = 0.40 + 0.60 * p2Ease;
         callout1Reveal = 1;
-        secondWaveAlpha = Math.min(1, p2Prog * 2.5);
-        callout2Reveal = elapsed >= 18.0 ? Math.min(1, (elapsed - 18.0) / 2.0) : 0;
+        callout2Reveal = elapsed >= 10.5 ? Math.min(1, (elapsed - 10.5) / 1.2) : 0;
+        callout3Reveal = elapsed >= 18.5 ? Math.min(1, (elapsed - 18.5) / 1.5) : 0;
 
         if (autoCameraActive) {
-          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
-          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * p2Ease;
+          const targetPt = elapsed < 18.5 ? POINT_2 : POINT_3;
+          cam.lat = POINT_1.lat + (targetPt.lat - POINT_1.lat) * p2Ease;
+          cam.lng = POINT_1.lng + (targetPt.lng - POINT_1.lng) * p2Ease;
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
         }
       }
@@ -784,8 +808,8 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = POINT_2.lat;
-      cam.lng = POINT_2.lng;
+      cam.lat = POINT_3.lat;
+      cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -800,10 +824,12 @@
       topBanner2Reveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
-      secondWaveAlpha = 1;
+      callout3Reveal = 1;
+      secondWaveAlpha = 0;
+      thirdWaveAlpha = 1;
       autoCameraActive = false;
-      cam.lat = POINT_2.lat;
-      cam.lng = POINT_2.lng;
+      cam.lat = POINT_3.lat;
+      cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
