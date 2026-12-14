@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Balanced Pure Line Callout (Title Above, Km Below)</title>
+  <title>OpenStreetMap - 35px Word Sweep & Yellow Highlight Title</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -89,7 +89,9 @@
     // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
-    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডাল লাইন';
+    // সংশোধিত বানান ও শিরোনামসমূহ
+    const TOP_BANNER_TITLE = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
 
     const CONFIG = {
@@ -110,7 +112,10 @@
       perspectivePx: 950,
       steadyScale: 1.65,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
-      lilacLeaderColor: '#a855f7' // হালকা বেগুনি লিডার লাইন
+      lilacLeaderColor: '#a855f7',
+      titleFontSizePx: 35,           // প্রতিটি টাইটেল ৩৫ পিক্সেল
+      topOffsetPx: 144,              // 1.5 ইঞ্চি = 144px (96 DPI অনুসারে)
+      yellowHighlight: '#facc15'     // শেষের শব্দের হলুদ হাইলাইট রঙ
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -230,6 +235,10 @@
 
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
     }
 
     const cam = {
@@ -445,7 +454,85 @@
       hudCtx.restore();
     }
 
-    // পিওর লাইন-টাইপ কলআউট: অনুভূমিক লাইন ছোট (88px ফিক্সড), লেখা বাঁ দিকে সরানো যাতে ডানদিকে বেরিয়ে না যায় এবং উভয় কলআউট সমান থাকে
+    /**
+     * ৩৫ পিক্সেল টাইটেল: প্রতিটি শব্দ বাম থেকে ডানে সুইপ হয়ে প্রকাশ পাবে
+     * এবং শেষের শব্দটি হলুদ কালিতে হাইলাইট হবে।
+     */
+    function drawWordSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx) {
+      if (progress01 <= 0.005) return;
+      const p = Math.max(0, Math.min(1, progress01));
+      const words = titleText.trim().split(/\s+/);
+      if (words.length === 0) return;
+
+      ctx.save();
+      ctx.font = `800 ${fontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.lineJoin = 'round';
+
+      const spaceW = ctx.measureText(' ').width * 1.15;
+      const wordWidths = words.map((w) => ctx.measureText(w).width);
+      const totalWidth = wordWidths.reduce((sum, w) => sum + w, 0) + spaceW * (words.length - 1);
+
+      let startX = anchorX;
+      if (alignMode === 'center') {
+        startX = anchorX - totalWidth / 2;
+      } else if (alignMode === 'right') {
+        startX = anchorX - totalWidth;
+      }
+
+      let curX = startX;
+      const n = words.length;
+
+      for (let i = 0; i < n; i++) {
+        const word = words[i];
+        const wWidth = wordWidths[i];
+        const isLastWord = i === n - 1;
+
+        // প্রতিটি শব্দের ধারাবাহিক সুইপ প্রগ্রেস (ডানে সুইপ হয়ে প্রকাশ)
+        const sliceStart = (i / n) * 0.72;
+        const sliceEnd = sliceStart + 0.36;
+        const rawT = Math.max(0, Math.min(1, (p - sliceStart) / (sliceEnd - sliceStart)));
+        const easeT = easeOutCubic(rawT);
+
+        if (easeT > 0.01) {
+          ctx.save();
+          // ডানদিকে সুইপ-লাইন মাস্কিং (বাম থেকে ডানে উন্মোচিত হবে)
+          const clipTop = baselineY - fontSizePx * 1.35;
+          const clipHeight = fontSizePx * 1.65;
+          const sweepXOffset = (1 - easeT) * -18;
+
+          ctx.beginPath();
+          ctx.rect(curX - 6, clipTop, (wWidth + 12) * easeT, clipHeight);
+          ctx.clip();
+
+          ctx.globalAlpha = easeT;
+
+          // শেষের শব্দটি হলুদ কালিতে হাইলাইট, বাকি শব্দগুলো গাঢ় নেভি/সাদা কনট্রাস্টে
+          if (isLastWord) {
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.lineWidth = 4.5;
+            ctx.strokeText(word, curX + sweepXOffset, baselineY);
+            ctx.fillStyle = CONFIG.yellowHighlight;
+            ctx.fillText(word, curX + sweepXOffset, baselineY);
+          } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.lineWidth = 4.5;
+            ctx.strokeText(word, curX + sweepXOffset, baselineY);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(word, curX + sweepXOffset, baselineY);
+          }
+
+          ctx.restore();
+        }
+
+        curX += wWidth + spaceW;
+      }
+
+      ctx.restore();
+    }
+
+    // পিওর লাইন-টাইপ কলআউট: ওপরে 35px শব্দ-সুইপ টাইটেল (শেষ শব্দ হলুদ), নিচে কিলোমিটার
     function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -453,7 +540,7 @@
 
       const elbowX = 24;
       const elbowY = -42;
-      const horizLen = 88; // অনুভূমিক লাইন ছোট ও নির্দিষ্ট (বড় করা যাবে না)
+      const horizLen = 88; // অনুভূমিক লাইন ছোট ও নির্দিষ্ট
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
@@ -461,13 +548,13 @@
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
 
-      const diagPart = Math.min(1, p / 0.42);
-      const horizPart = p > 0.42 ? Math.min(1, (p - 0.42) / 0.33) : 0;
-      const textPart = p > 0.68 ? Math.min(1, (p - 0.68) / 0.32) : 0;
+      const diagPart = Math.min(1, p / 0.35);
+      const horizPart = p > 0.35 ? Math.min(1, (p - 0.35) / 0.25) : 0;
+      const textPart = p > 0.50 ? Math.min(1, (p - 0.50) / 0.50) : 0;
 
       // হালকা বেগুনি লিডার লাইন
       hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
-      hudCtx.lineWidth = 1.8;
+      hudCtx.lineWidth = 2.0;
       hudCtx.lineCap = 'round';
       hudCtx.lineJoin = 'round';
 
@@ -479,36 +566,38 @@
       }
       hudCtx.stroke();
 
-      // বড় লেখা ডানদিকে সরে না গিয়ে বাঁ দিকে (কর্নারের কাছ থেকে) শুরু হবে, যাতে ছোট লাইনের সাথে ও ২য় কলআউটের সমান থাকে
       if (textPart > 0) {
-        hudCtx.globalAlpha = p * textPart;
         const txLeft = elbowX + 2;
 
-        // লাইনের ওপরে শুধু লেখা (Title) — বাঁ দিক থেকে অ্যালাইনড
+        // লাইনের ওপরে ৩৫ পিক্সেল টাইটেল (প্রতিটি শব্দ ডানে সুইপ + শেষ শব্দ হলুদ হাইলাইট)
+        drawWordSweepTitle(
+          hudCtx,
+          titleText,
+          txLeft,
+          elbowY - 6,
+          'left',
+          textPart,
+          CONFIG.titleFontSizePx
+        );
+
+        // লাইনের নিচে শুধু কিলোমিটার প্রকাশ
+        hudCtx.globalAlpha = p * textPart;
         hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textAlign = 'left';
-        hudCtx.textBaseline = 'bottom';
-        hudCtx.lineJoin = 'round';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        hudCtx.lineWidth = 3;
-        hudCtx.strokeText(titleText, txLeft, elbowY - 5);
-        hudCtx.fillStyle = '#0f172a';
-        hudCtx.fillText(titleText, txLeft, elbowY - 5);
-
-        // লাইনের নিচে শুধু কিলোমিটার প্রকাশ — বাঁ দিক থেকে অ্যালাইনড
-        hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textBaseline = 'top';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        hudCtx.lineWidth = 3;
-        hudCtx.strokeText(kmText, txLeft, elbowY + 5);
+        hudCtx.lineJoin = 'round';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        hudCtx.lineWidth = 3.2;
+        hudCtx.strokeText(kmText, txLeft, elbowY + 6);
         hudCtx.fillStyle = '#581c87';
-        hudCtx.fillText(kmText, txLeft, elbowY + 5);
+        hudCtx.fillText(kmText, txLeft, elbowY + 6);
       }
 
       hudCtx.restore();
     }
 
     let trimRatio = 0;
+    let topBannerReveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
     let secondWaveAlpha = 0;
@@ -562,6 +651,17 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
+      // ওপরের স্ক্রিন থেকে 1.5 ইঞ্চি (144px) নিচে ডান ও বামের সেন্টারে প্রধান টাইটেল
+      drawWordSweepTitle(
+        hudCtx,
+        TOP_BANNER_TITLE,
+        vw / 2,
+        CONFIG.topOffsetPx,
+        'center',
+        topBannerReveal,
+        CONFIG.titleFontSizePx
+      );
+
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
       const totalKm = totalCanalMeters / 1000;
 
@@ -571,7 +671,7 @@
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
 
-      // প্রথম ও দ্বিতীয় পিওর লাইন কলআউট (ছোট লাইন, বাঁ দিকে সরানো লেখা, ওপরে টাইটেল ও নিচে কিলোমিটার)
+      // প্রথম ও দ্বিতীয় কলআউট (35px শব্দ-সুইপ টাইটেল + শেষ শব্দ হলুদ + নিচে কিলোমিটার)
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
       drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
@@ -582,6 +682,7 @@
       elapsed = 0;
       lastTs = null;
       trimRatio = 0;
+      topBannerReveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
       secondWaveAlpha = 0;
@@ -602,12 +703,15 @@
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
+      // শুরুতেই ০.৪s থেকে ৩.২s-এর মধ্যে ওপরের সেন্টার টাইটেল শব্দে-শব্দে সুইপ হবে
+      topBannerReveal = elapsed >= 0.4 ? Math.min(1, (elapsed - 0.4) / 2.8) : 0;
+
       if (elapsed <= CONFIG.firstPhaseSec) {
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
         const p1Ease = easeInOutCubic(p1Prog);
 
         trimRatio = p1Ease * 0.40;
-        callout1Reveal = elapsed >= 9.0 ? easeInOutCubic((elapsed - 9.0) / 1.0) : 0;
+        callout1Reveal = elapsed >= 8.2 ? Math.min(1, (elapsed - 8.2) / 1.8) : 0;
         callout2Reveal = 0;
         secondWaveAlpha = 0;
 
@@ -623,7 +727,7 @@
         trimRatio = 0.40 + 0.60 * p2Ease;
         callout1Reveal = 1;
         secondWaveAlpha = Math.min(1, p2Prog * 2.5);
-        callout2Reveal = elapsed >= 18.8 ? easeInOutCubic((elapsed - 18.8) / 1.2) : 0;
+        callout2Reveal = elapsed >= 18.0 ? Math.min(1, (elapsed - 18.0) / 2.0) : 0;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
@@ -657,6 +761,7 @@
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
       trimRatio = 1;
+      topBannerReveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
       secondWaveAlpha = 1;
