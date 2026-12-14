@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Center-Locked Canal Trim, Return & Zoom 12</title>
+  <title>OpenStreetMap - Center-Locked Canal Trim, Return & Zoom 15</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -138,7 +138,7 @@
     <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">টার্গেট Z 12</button>
+    <button class="btn" id="resetViewBtn">টার্গেট Z 15</button>
     <button class="btn" id="replayBtn">আবার চালান</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
@@ -267,12 +267,12 @@
       startZoomZ: 14.5,
       midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
-      // শেষ ধাপ শেষে প্রত্যার্পণের সময় জুম ১২-তে নামবে
-      endReturnZoomZ: 12.0,
+      // রিটার্ন জুম ১৫ রাখা হবে
+      endReturnZoomZ: 15.0,
       tiltDeg: 50,
       maxTranslateZ: 140,
-      // প্রত্যার্পণের সময় জেড পজিশন ১৭ রাখা হবে
-      returnPosZ: 17,
+      // প্রত্যার্পণের সময় ৩৫ জেড পজিশনে রাখা হবে
+      returnPosZ: 35,
       finalRotationDeg: -45,
       // প্রত্যার্পণের সময় হালকা রোটেসান (-51° পর্যন্ত হালকা অতিরিক্ত রোটেসান)
       returnLightRotDeg: -51,
@@ -1382,7 +1382,7 @@
         callout2Reveal = 0;
       }
 
-      // শেষ টার্গেট পয়েন্টে (প্রত্যার্পণ শেষ হওয়ার পর) কলআউটের উপরের 'কাদুট' এর স্থলে 'কাদুটি' বসবে
+      // শেষ পয়েন্টে (প্রত্যার্পণ শেষ হওয়ার পর) কলআউটের উপরের 'কাদুট' এর স্থলে 'কাদুটি' বসবে
       callout2TitleText = elapsed >= RETURN_END_SEC ? CALLOUT_2_TITLE_FINAL : CALLOUT_2_TITLE_INITIAL;
 
       if (autoCameraActive) {
@@ -1408,9 +1408,15 @@
           cam.zoom = CONFIG.endReturnZoomZ;
         }
 
-        // জেড পজিশন: মূল ধাপে ওয়েভ, প্রত্যার্পণে জেড পজিশন ১৭ রেখে যাবে
+        // জেড পজিশন: মূল ধাপে ওয়েভ, প্রত্যার্পণে ৩৫ জেড পজিশনে রেখে যাবে
         if (elapsed <= STEP2_END_SEC) {
           cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase);
+        } else if (elapsed <= RETURN_START_SEC) {
+          cam.posZ = 0;
+        } else if (elapsed <= RETURN_END_SEC) {
+          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+          const retEase = easeInOutCubic(retProg);
+          cam.posZ = CONFIG.returnPosZ * retEase;
         } else {
           cam.posZ = CONFIG.returnPosZ;
         }
