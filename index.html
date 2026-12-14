@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Crisp Upright Callouts & 3-Color Waves (20s)</title>
+  <title>OpenStreetMap - Upright Screen-Space Callouts & 3-Color Waves (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,6 +33,16 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
+    /* ২ডি স্ক্রিন ওভারলে ক্যানভাস: এর ফলে ম্যাপ ৪৫° কাত বা ঘুরলেও কলআউট টাইটেল একদম সোজাসুজি ও খাড়াখাড়ি থাকবে */
+    #hudCanvas {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100vw; height: 100vh;
+      z-index: 15;
+      pointer-events: none;
+      display: block;
+    }
+
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; }
     .btn {
       background: rgba(15, 23, 42, 0.92); color: #f8fafc;
@@ -58,13 +68,14 @@
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন ও কলআউট</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">কলআউট ও ৩-কালার ওয়েভ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">সোজাসুজি টাইটেল কলআউট ও ৩-কালার ওয়েভ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
       <canvas id="osmCanvas"></canvas>
       <canvas id="geoCanvas"></canvas>
     </div>
+    <canvas id="hudCanvas"></canvas>
   </div>
 
   <script>
@@ -106,6 +117,8 @@
       tiltDeg: 45,
       maxTranslateZ: 210,
       finalRotationDeg: -45,
+      perspectivePx: 950,
+      steadyScale: 1.65,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a']
     };
 
@@ -117,6 +130,8 @@
     const osmCtx = osmCanvas.getContext('2d');
     const geoCanvas = document.getElementById('geoCanvas');
     const geoCtx = geoCanvas.getContext('2d');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hudCtx = hudCanvas.getContext('2d');
     const statusText = document.getElementById('statusText');
 
     let vw = 0, vh = 0;
@@ -136,6 +151,9 @@
       osmCanvas.height = ch;
       geoCanvas.width = cw;
       geoCanvas.height = ch;
+
+      hudCanvas.width = vw;
+      hudCanvas.height = vh;
     }
     window.addEventListener('resize', resize);
     resize();
@@ -224,6 +242,38 @@
       const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
       const pt = toWorldPx(lat, lng, cam.zoom);
       return { x: cw / 2 + (pt.x - c.x), y: ch / 2 + (pt.y - c.y) };
+    }
+
+    // ৩ডি টিল্ট ও রোটেশন পার হয়ে ঠিক স্ক্রিনের কোন পিক্সেলে কোঅর্ডিনেটটি আছে তা নির্ভুলভাবে বের করা
+    function projectLatLngToScreen(lat, lng) {
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const pt = toWorldPx(lat, lng, cam.zoom);
+      const dx = pt.x - c.x;
+      const dy = pt.y - c.y;
+
+      // ১. scale(steadyScale)
+      const sx = dx * CONFIG.steadyScale;
+      const sy = dy * CONFIG.steadyScale;
+
+      // ২. rotateZ(cam.rotZ)
+      const rz = (cam.rotZ * Math.PI) / 180;
+      const rx = sx * Math.cos(rz) - sy * Math.sin(rz);
+      const ry = sx * Math.sin(rz) + sy * Math.cos(rz);
+
+      // ৩. rotateX(cam.tiltX)
+      const tx = (cam.tiltX * Math.PI) / 180;
+      const x3 = rx;
+      const y3 = ry * Math.cos(tx);
+      const z3 = ry * Math.sin(tx) + cam.posZ;
+
+      // ৪. CSS perspective projection
+      const denom = Math.max(120, CONFIG.perspectivePx - z3);
+      const persp = CONFIG.perspectivePx / denom;
+
+      return {
+        x: vw / 2 + x3 * persp,
+        y: vh / 2 + y3 * persp
+      };
     }
 
     function viewportToLatLng(vx, vy) {
@@ -362,100 +412,91 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // 3D X-Tilt ফোরশর্টেনিং সংশোধন করে সোজা উল্লম্ব স্কেল
-    function getUprightYScale() {
-      const rad = (cam.tiltX * Math.PI) / 180;
-      const cosVal = Math.max(0.45, Math.cos(rad));
-      return 1 / cosVal;
-    }
-
-    function drawThreeColorWave(pt, timeSec, alpha = 1) {
+    // ২ডি স্ক্রিন-স্পেসে তিন কালারের ওয়েভ (সবসময় গোলাকার ও স্পষ্ট)
+    function drawThreeColorWaveHUD(pt, timeSec, alpha = 1) {
       if (alpha <= 0.01) return;
-      const s = toCanvas(pt.lat, pt.lng);
+      const s = projectLatLngToScreen(pt.lat, pt.lng);
 
-      geoCtx.save();
-      geoCtx.translate(s.x, s.y);
-      geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
-      geoCtx.scale(1, getUprightYScale());
+      hudCtx.save();
+      hudCtx.translate(s.x, s.y);
 
       CONFIG.waveColors.forEach((color, idx) => {
         const period = 2.1;
         const phase = ((timeSec / period) + idx * (1 / 3)) % 1;
-        const radius = 6 + phase * 34;
+        const radius = 6 + phase * 30;
         const waveAlpha = (1 - phase) * 0.85 * alpha;
 
-        geoCtx.strokeStyle = color;
-        geoCtx.globalAlpha = Math.max(0, Math.min(1, waveAlpha));
-        geoCtx.lineWidth = 2.2;
-        geoCtx.beginPath();
-        geoCtx.arc(0, 0, radius, 0, Math.PI * 2);
-        geoCtx.stroke();
+        hudCtx.strokeStyle = color;
+        hudCtx.globalAlpha = Math.max(0, Math.min(1, waveAlpha));
+        hudCtx.lineWidth = 2.2;
+        hudCtx.beginPath();
+        hudCtx.arc(0, 0, radius, 0, Math.PI * 2);
+        hudCtx.stroke();
       });
 
-      geoCtx.globalAlpha = alpha;
-      geoCtx.fillStyle = '#ff595e';
-      geoCtx.strokeStyle = '#0f172a';
-      geoCtx.lineWidth = 1.5;
-      geoCtx.beginPath();
-      geoCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
-      geoCtx.fill();
-      geoCtx.stroke();
+      hudCtx.globalAlpha = alpha;
+      hudCtx.fillStyle = '#ff595e';
+      hudCtx.strokeStyle = '#0f172a';
+      hudCtx.lineWidth = 1.5;
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      hudCtx.fill();
+      hudCtx.stroke();
 
-      geoCtx.restore();
+      hudCtx.restore();
     }
 
-    // আরও খাঁড়া/সুগঠিত লিডার লাইন ও একদম সোজা টাইটেল কলআউট (ডেসক্রিপশন ছাড়া)
-    function drawAngledLeaderCallout(pt, titleText, revealProgress, lineColor = '#334155') {
+    // ২ডি স্ক্রিন-স্পেস কলআউট: ম্যাপ যেভাবেই ঘুরুক বা কাত হোক, টাইটেল সবসময় একদম সোজাসুজি ও খাড়াখাড়ি থাকবে
+    function drawUprightScreenCallout(pt, titleText, revealProgress, lineColor = '#334155') {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
-      const s = toCanvas(pt.lat, pt.lng);
+      const s = projectLatLngToScreen(pt.lat, pt.lng);
 
-      // নিচ থেকে আরও খাঁড়াভাবে ওপরে উঠে ডানদিকে সোজা অনুভূমিক লাইন
-      const elbowX = 24;
-      const elbowY = -48;
-      const horizLen = 148;
+      // নিচ থেকে কোণাকুণি উঠে এসে একদম সোজা অনুভূমিক লাইন
+      const elbowX = 28;
+      const elbowY = -44;
+      const horizLen = 152;
 
-      geoCtx.save();
-      geoCtx.translate(s.x, s.y);
-      geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
-      geoCtx.scale(1, getUprightYScale());
-      geoCtx.globalAlpha = p;
+      hudCtx.save();
+      hudCtx.translate(s.x, s.y);
+      hudCtx.globalAlpha = p;
 
-      geoCtx.strokeStyle = lineColor;
-      geoCtx.lineWidth = 1.7;
-      geoCtx.lineCap = 'round';
-      geoCtx.lineJoin = 'round';
+      hudCtx.strokeStyle = lineColor;
+      hudCtx.lineWidth = 1.7;
+      hudCtx.lineCap = 'round';
+      hudCtx.lineJoin = 'round';
 
       const diagPart = Math.min(1, p / 0.45);
       const horizPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.35) : 0;
       const textPart = p > 0.70 ? Math.min(1, (p - 0.70) / 0.30) : 0;
 
-      geoCtx.beginPath();
-      geoCtx.moveTo(0, 0);
-      geoCtx.lineTo(elbowX * diagPart, elbowY * diagPart);
+      hudCtx.beginPath();
+      hudCtx.moveTo(0, 0);
+      hudCtx.lineTo(elbowX * diagPart, elbowY * diagPart);
       if (horizPart > 0) {
-        geoCtx.lineTo(elbowX + horizLen * horizPart, elbowY);
+        hudCtx.lineTo(elbowX + horizLen * horizPart, elbowY);
       }
-      geoCtx.stroke();
+      hudCtx.stroke();
 
+      // অনুভূমিক লাইনের ঠিক ওপরে একদম সোজাসুজি ও খাড়াখাড়ি টাইটেল
       if (textPart > 0) {
-        geoCtx.globalAlpha = p * textPart;
-        geoCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-        geoCtx.textAlign = 'right';
-        geoCtx.textBaseline = 'bottom';
+        hudCtx.globalAlpha = p * textPart;
+        hudCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        hudCtx.textAlign = 'right';
+        hudCtx.textBaseline = 'bottom';
 
-        const tw = geoCtx.measureText(titleText).width;
+        const tw = hudCtx.measureText(titleText).width;
         const tx = elbowX + horizLen;
         const ty = elbowY - 5;
 
-        geoCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        geoCtx.fillRect(tx - tw - 8, ty - 17, tw + 12, 19);
+        hudCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        hudCtx.fillRect(tx - tw - 8, ty - 18, tw + 12, 20);
 
-        geoCtx.fillStyle = '#0f172a';
-        geoCtx.fillText(titleText, tx - 2, ty);
+        hudCtx.fillStyle = '#0f172a';
+        hudCtx.fillText(titleText, tx - 2, ty);
       }
 
-      geoCtx.restore();
+      hudCtx.restore();
     }
 
     let trimRatio = 0;
@@ -464,9 +505,8 @@
     let secondWaveAlpha = 0;
 
     function applyCamera3DTransform() {
-      const steadyScale = 1.65;
       mapWorld.style.transform =
-        `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${steadyScale.toFixed(3)})`;
+        `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${CONFIG.steadyScale.toFixed(3)})`;
     }
 
     function render(currentElapsedSec) {
@@ -511,13 +551,16 @@
         geoCtx.restore();
       }
 
-      drawThreeColorWave(POINT_1, currentElapsedSec, 1);
-      drawAngledLeaderCallout(POINT_1, CALLOUT_1_TITLE, callout1Reveal, '#334155');
+      // স্ক্রিন-স্পেস HUD ক্যানভাস পরিষ্কার করে সোজা কলআউট ও ওয়েভ আঁকা
+      hudCtx.clearRect(0, 0, vw, vh);
+
+      drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
+      drawUprightScreenCallout(POINT_1, CALLOUT_1_TITLE, callout1Reveal, '#334155');
 
       if (secondWaveAlpha > 0) {
-        drawThreeColorWave(POINT_2, currentElapsedSec, secondWaveAlpha);
+        drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
-      drawAngledLeaderCallout(POINT_2, CALLOUT_2_TITLE, callout2Reveal, '#334155');
+      drawUprightScreenCallout(POINT_2, CALLOUT_2_TITLE, callout2Reveal, '#334155');
     }
 
     let elapsed = 0, lastTs = null;
