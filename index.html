@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Water Flow (37s)</title>
+  <title>OpenStreetMap - Center-Locked Trim & Sky-Blue Water Flow (37s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -210,17 +210,19 @@
       tailHoldSec: 10.0,        // শেষ ট্রিম পয়েন্টে পৌঁছানোর পর ব্যাক রোটেশন ও স্থির দৃশ্য (27s থেকে 37s)
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      // খালের ট্রিম লাইন: নিচে সলিড কালো মোটা কালি, উপরে সাদা নদীর পানি প্রবাহ
-      canalBlackWidth: 6.8,
-      canalBlackColor: '#090d16',
-      waterFlowWidth: 2.3,
-      waterFlowColor: '#ffffff',
+      // খালের ট্রিম লাইন: নিচে সাদা সলিড, উপরে হালকা নীলের পানির ঢেউ প্রবাহমান থাকবে
+      canalWhiteWidth: 7.2,
+      canalWhiteColor: '#ffffff',
+      waterBlueBaseColor: 'rgba(125, 211, 252, 0.42)',
+      waterBlueWaveWidth: 3.2,
+      waterBlueWaveColor: '#38bdf8',
       minZoom: 4,
       maxZoom: 19,
       startZoomZ: 14.5,
       midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
-      tiltDeg: 45,
+      // আগের কাত ছিল 45deg, আরও 10% বাড়ানোয় (45 + 45*0.10 = 49.5deg)
+      tiltDeg: 49.5,
       maxTranslateZ: 210,
       finalRotationDeg: -45,
       backRotationDeg: 25,
@@ -303,7 +305,7 @@
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.4);
+      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.6);
       cw = overscanSize;
       ch = overscanSize;
 
@@ -803,8 +805,8 @@
       hudCtx.restore();
     }
 
-    // খালের ট্রিম লাইন: নিচে সলিড কালো মোটা কালি + উপরে সাদা নদীর পানি প্রবাহ (প্রবহমান স্রোতসহ)
-    function drawCanalWithWaterFlow(pts, timeSec) {
+    // খালের ট্রিম লাইন: নিচে সাদা সলিড + উপরে হালকা নীলের পানির ঢেউ প্রবাহমান থাকবে
+    function drawCanalWithSkyBlueWaterFlow(pts, timeSec) {
       if (pts.length < 2) return;
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
 
@@ -816,37 +818,37 @@
         }
       };
 
-      // ১. নিচের স্তর: সলিড কালো মোটা কালি
+      // ১. নিচের স্তর: সাদা সলিড ট্রিম লাইন (হালকা ছায়াসহ যাতে ম্যাপে স্পষ্ট দেখা যায়)
       geoCtx.save();
-      geoCtx.strokeStyle = CONFIG.canalBlackColor;
-      geoCtx.lineWidth = CONFIG.canalBlackWidth;
+      geoCtx.strokeStyle = CONFIG.canalWhiteColor;
+      geoCtx.lineWidth = CONFIG.canalWhiteWidth;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
-      geoCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      geoCtx.shadowColor = 'rgba(15, 23, 42, 0.45)';
       geoCtx.shadowBlur = 4;
       tracePath();
       geoCtx.stroke();
       geoCtx.restore();
 
-      // ২. মাঝের স্তর: স্বচ্ছ সাদা বেস পানি
+      // ২. মাঝের স্তর: হালকা আকাশি-নীল পানির ভিত্তি আভা
       geoCtx.save();
-      geoCtx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-      geoCtx.lineWidth = CONFIG.waterFlowWidth + 0.8;
+      geoCtx.strokeStyle = CONFIG.waterBlueBaseColor;
+      geoCtx.lineWidth = CONFIG.waterBlueWaveWidth + 1.4;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
       tracePath();
       geoCtx.stroke();
       geoCtx.restore();
 
-      // ৩. উপরের স্তর: সাদা নদীর পানি প্রবাহ (প্রবহমান স্রোতের ঢেউ)
+      // ৩. উপরের স্তর: হালকা নীলের প্রবহমান পানির ঢেউ
       geoCtx.save();
-      geoCtx.strokeStyle = CONFIG.waterFlowColor;
-      geoCtx.lineWidth = CONFIG.waterFlowWidth;
+      geoCtx.strokeStyle = CONFIG.waterBlueWaveColor;
+      geoCtx.lineWidth = CONFIG.waterBlueWaveWidth;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
-      geoCtx.setLineDash([12, 9]);
-      geoCtx.lineDashOffset = -(timeSec * 36);
-      geoCtx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      geoCtx.setLineDash([12, 8]);
+      geoCtx.lineDashOffset = -(timeSec * 38);
+      geoCtx.shadowColor = 'rgba(56, 189, 248, 0.65)';
       geoCtx.shadowBlur = 3;
       tracePath();
       geoCtx.stroke();
@@ -879,8 +881,8 @@
 
       // লকড পয়েন্ট কোর বিন্দু
       hudCtx.globalAlpha = alpha;
-      hudCtx.fillStyle = isHighlighted ? '#facc15' : '#ffffff';
-      hudCtx.strokeStyle = '#090d16';
+      hudCtx.fillStyle = isHighlighted ? '#facc15' : '#38bdf8';
+      hudCtx.strokeStyle = '#0f172a';
       hudCtx.lineWidth = 2.0;
       hudCtx.beginPath();
       hudCtx.arc(0, 0, isHighlighted ? 4.8 : 4.0, 0, Math.PI * 2);
@@ -1061,8 +1063,8 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      // নিচে সলিড কালো মোটা কালি + উপরে সাদা নদীর পানি প্রবাহ
-      drawCanalWithWaterFlow(drawnPathPts, currentElapsedSec);
+      // নিচে সাদা সলিড + উপরে হালকা নীলের পানির ঢেউ প্রবাহমান
+      drawCanalWithSkyBlueWaterFlow(drawnPathPts, currentElapsedSec);
 
       updateLockedSvgPins();
 
@@ -1161,7 +1163,7 @@
       isStayingAtPoint2 = trimState.isStayingAtP2;
       currentTraveledMeters = trimState.traveledMeters;
 
-      // প্রথম ২৭ সেকেন্ড জুড়ে মূল ক্যামেরা প্যান, জুম ও -45deg রোটেশন; পরের ১০ সেকেন্ডে +25deg ব্যাক রোটেশন
+      // প্রথম ২৭ সেকেন্ড জুড়ে মূল ক্যামেরা রোটেশন; পরের ১০ সেকেন্ডে +25deg ব্যাক রোটেশন
       const mainMoveProg = Math.min(1, elapsed / STEP2_END_SEC);
       const mainMoveEase = easeInOutCubic(mainMoveProg);
 
@@ -1193,31 +1195,24 @@
       }
 
       if (autoCameraActive) {
-        const p2HoldLat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * 0.45;
-        const p2HoldLng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * 0.45;
+        // ক্যামেরা ট্রিম মোভমেন্টের বর্তমান অগ্রভাগ (currentHeadPt) কে একদম স্ক্রিনের সেন্টারে রেখে ফলো করবে
+        cam.lat = currentHeadPt.lat;
+        cam.lng = currentHeadPt.lng;
 
         if (elapsed <= CONFIG.step1EndSec) {
-          // 0s -> 7s: পয়েন্ট ১ থেকে পয়েন্ট ২-এর দিকে অগ্রসর
+          // 0s -> 7s: পয়েন্ট ১ থেকে পয়েন্ট ২ পর্যন্ত জুম বৃদ্ধি ও সেন্টার ফলো
           const p1Ease = easeInOutCubic(elapsed / CONFIG.step1EndSec);
-          cam.lat = POINT_1.lat + (p2HoldLat - POINT_1.lat) * p1Ease;
-          cam.lng = POINT_1.lng + (p2HoldLng - POINT_1.lng) * p1Ease;
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
         } else if (elapsed <= STEP2_START_SEC) {
-          // 7s -> 12s: দ্বিতীয় পয়েন্টে ৫ সেকেন্ড স্টে চলাকালীন ক্যামেরাও স্থির থাকবে
-          cam.lat = p2HoldLat;
-          cam.lng = p2HoldLng;
+          // 7s -> 12s: দ্বিতীয় পয়েন্ট স্ক্রিনের সেন্টারে লক হয়ে ৫ সেকেন্ড স্টে করবে
           cam.zoom = CONFIG.midRiseZoomZ;
         } else if (elapsed <= STEP2_END_SEC) {
-          // 12s -> 27s (১৫ সেকেন্ড): তৃতীয় ট্রিমের সাথে শেষ ট্রিম পয়েন্টের দিকে অগ্রসর
+          // 12s -> 27s (১৫ সেকেন্ড): তৃতীয় ট্রিমের অগ্রভাগকে স্ক্রিনের সেন্টারে রেখে ফলো করবে
           const p2Prog = (elapsed - STEP2_START_SEC) / CONFIG.step2DurationSec;
           const p2Ease = easeInOutCubic(p2Prog);
-          cam.lat = p2HoldLat + (POINT_3.lat - p2HoldLat) * p2Ease;
-          cam.lng = p2HoldLng + (POINT_3.lng - p2HoldLng) * p2Ease;
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
         } else {
-          // 27s -> 37s: শেষ ট্রিম পয়েন্টে স্থির
-          cam.lat = POINT_3.lat;
-          cam.lng = POINT_3.lng;
+          // 27s -> 37s: শেষ ট্রিম পয়েন্ট স্ক্রিনের সেন্টারে স্থির থাকবে
           cam.zoom = CONFIG.finalTargetZoomZ;
         }
 
@@ -1281,4 +1276,4 @@
     requestAnimationFrame(loop);
   </script>
 </body>
-</html
+</html>
