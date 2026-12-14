@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 15s Bounce & 5s Smooth Pan-Zoom to Z 15.5</title>
+  <title>OpenStreetMap - Smooth Deep Z-Position (Zoom 17.5 & 52° Tilt)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -53,12 +53,12 @@
   <div class="top-bar">
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">টার্গেট Z 15.5</button>
+    <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
     <button class="btn" id="replayBtn">আবার চালান (15s)</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">১৫ সেকেন্ডের ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">স্মুথ Z-Position (Zoom 17.5 & 52° Tilt) প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -97,11 +97,12 @@
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      bounceStartZoomZ: 10.0,    // ১ম কোঅর্ডিনেটে Z 10 জুম-ইন বাউন্স শুরু
-      bounceRiseZoomZ: 13.5,     // বাউন্স হয়ে ওপরে/কাছে ওঠার ধাপ
-      finalTargetZoomZ: 15.5,    // ৫ সেকেন্ড প্যান-জুম শেষে মূল টার্গেটে Z 15.5
-      maxTiltDeg: 32,
-      maxTranslateZ: 100,
+      // বাউন্স ছাড়া স্মুথ Z-Position ও গভীর 2.5D সেটিংস
+      startZoomZ: 10.0,
+      midRiseZoomZ: 13.5,
+      finalTargetZoomZ: 17.5,
+      maxTiltDeg: 52,
+      maxTranslateZ: 240,
       peakRotationDeg: -45
     };
 
@@ -120,7 +121,8 @@
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 2.6);
+      // 52° গভীর টিল্ট ও 45° রোটেশনেও যেন চারপাশ পুরোপুরি ভরাট থাকে সেজন্য ৩.০x ওভারস্ক্যান
+      const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.0);
       cw = overscanSize;
       ch = overscanSize;
 
@@ -214,22 +216,7 @@
       totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
     }
 
-    // বাউন্স-ইন ইজিং ফাংশন (Z 10 থেকে মসৃণ বাউন্সসহ ওঠা)
-    function easeOutBounce(x) {
-      const n1 = 7.5625;
-      const d1 = 2.75;
-      if (x < 1 / d1) {
-        return n1 * x * x;
-      } else if (x < 2 / d1) {
-        return n1 * (x -= 1.5 / d1) * x + 0.75;
-      } else if (x < 2.5 / d1) {
-        return n1 * (x -= 2.25 / d1) * x + 0.9375;
-      } else {
-        return n1 * (x -= 2.625 / d1) * x + 0.984375;
-      }
-    }
-
-    // স্মুথ কিউবিক ইজিং (৫ সেকেন্ড প্যান-জুমের জন্য)
+    // বাউন্স ছাড়া সম্পূর্ণ স্মুথ ইজিং ফাংশন
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
@@ -237,7 +224,7 @@
     const cam = {
       lat: POINT_1.lat,
       lng: POINT_1.lng,
-      zoom: CONFIG.bounceStartZoomZ,
+      zoom: CONFIG.startZoomZ,
       rotZ: 0,
       tiltX: 0,
       posZ: 0
@@ -416,9 +403,11 @@
     let trimRatio = 0;
 
     function applyCamera3DTransform() {
-      const tiltBoost = 1.18 + (cam.tiltX / CONFIG.maxTiltDeg) * 0.30;
+      // 52° গভীর টিল্ট ও 45° রোটেশনেও যেন চারপাশ ভরাট থাকে সেজন্য স্মুথ স্কেল + translateZ
+      const tiltRatio = cam.tiltX / CONFIG.maxTiltDeg;
+      const smoothScale = 1.24 + tiltRatio * 0.42;
       mapWorld.style.transform =
-        `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${tiltBoost.toFixed(3)})`;
+        `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${smoothScale.toFixed(3)})`;
     }
 
     function render() {
@@ -468,7 +457,7 @@
     }
 
     let elapsed = 0, lastTs = null;
-    let phaseLabel = 'বাউন্স-ইন';
+    let phaseLabel = 'স্মুথ জুম-ইন';
 
     function restart() {
       elapsed = 0;
@@ -477,7 +466,7 @@
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
-      cam.zoom = CONFIG.bounceStartZoomZ;
+      cam.zoom = CONFIG.startZoomZ;
       cam.rotZ = 0;
       cam.tiltX = 0;
       cam.posZ = 0;
@@ -492,37 +481,37 @@
       const bouncePhaseEndSec = CONFIG.totalDurationSec - CONFIG.panZoomDurationSec; // 10.0s
 
       if (elapsed <= bouncePhaseEndSec) {
-        // ধাপ ১ (0s - 10s): ১ম কোঅর্ডিনেটে Z 10 বাউন্স হয়ে আসতে আসতে ওপরে ওঠা
-        const bProg = elapsed / bouncePhaseEndSec;
-        const bEase = easeOutBounce(bProg);
+        // ধাপ ১ (0s - 10s): বাউন্স ছাড়া ১ম কোঅর্ডিনেটে স্মুথ জুম-ইন ও ওপরে ওঠা
+        const mProg = elapsed / bouncePhaseEndSec;
+        const mEase = easeInOutCubic(mProg);
 
-        phaseLabel = '১ম কোঅর্ডিনেট (Z 10 বাউন্স ও আপ)';
-        trimRatio = bProg * 0.35; // প্রথম অংশে হালকা পাথ শুরু
+        phaseLabel = '১ম কোঅর্ডিনেট (স্মুথ জুম-ইন)';
+        trimRatio = mEase * 0.35;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat;
           cam.lng = POINT_1.lng;
-          cam.zoom = CONFIG.bounceStartZoomZ + (CONFIG.bounceRiseZoomZ - CONFIG.bounceStartZoomZ) * bEase;
+          cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * mEase;
 
-          const rotWave = Math.sin(Math.PI * Math.min(1, bProg * 0.85));
+          const rotWave = Math.sin(Math.PI * Math.min(1, mEase * 0.85));
           cam.rotZ = CONFIG.peakRotationDeg * rotWave;
           cam.tiltX = CONFIG.maxTiltDeg * rotWave;
           cam.posZ = CONFIG.maxTranslateZ * rotWave;
         }
       } else {
-        // ধাপ ২ (10s - 15s / ৫ সেকেন্ড): স্মুথ প্যান-জুম করে Z 15.5-এ ২য় টার্গেট কোঅর্ডিনেটে শেষ করা
+        // ধাপ ২ (10s - 15s / ৫ সেকেন্ড): স্মুথ প্যান-জুম করে Z 17.5-এ ২য় টার্গেট কোঅর্ডিনেটে শেষ করা
         const pProg = (elapsed - bouncePhaseEndSec) / CONFIG.panZoomDurationSec; // 0 -> 1 (5s)
         const pEase = easeInOutCubic(pProg);
 
-        phaseLabel = '৫s স্মুথ প্যান-জুম → Z 15.5 টার্গেট';
-        trimRatio = 0.35 + 0.65 * pEase; // বাকি পাথ সম্পূর্ণ করে ২য় টার্গেটে পৌঁছানো
+        phaseLabel = '৫s স্মুথ প্যান-জুম → Z 17.5 টার্গেট';
+        trimRatio = 0.35 + 0.65 * pEase;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * pEase;
           cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * pEase;
-          cam.zoom = CONFIG.bounceRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.bounceRiseZoomZ) * pEase;
+          cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * pEase;
 
-          // শেষে ৪৫° রোটেশন ও টিল্ট মসৃণভাবে ০°-তে ফিরে এসে টার্গেট লক হবে
+          // শেষে ৪৫° রোটেশন ও 52° টিল্ট মসৃণভাবে ০°-তে ফিরে এসে টার্গেট লক হবে
           const settleWave = Math.sin(Math.PI * (1 - pProg * 0.5));
           cam.rotZ = CONFIG.peakRotationDeg * settleWave;
           cam.tiltX = CONFIG.maxTiltDeg * settleWave;
@@ -534,7 +523,7 @@
 
       const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `সময়: ${elapsed.toFixed(1)}s / ${CONFIG.totalDurationSec.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
+        `সময়: ${elapsed.toFixed(1)}s / ${CONFIG.totalDurationSec.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Tilt: ${cam.tiltX.toFixed(1)}° | দূরত্ব: ${distNow}m / ${Math.round(totalMeters)}m`;
 
       requestAnimationFrame(loop);
     }
