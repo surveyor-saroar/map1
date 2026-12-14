@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Locked Location Pins & Labels (20s)</title>
+  <title>OpenStreetMap - Zoom-Scaling Locked Location Pins (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -75,22 +75,6 @@
       return val;
     }
 
-    // প্রথম, দ্বিতীয় ও তৃতীয় টার্গেট কোঅর্ডিনেট
-    const POINT_1 = {
-      lat: dms(23, 24, 4.89, 'N'),
-      lng: dms(90, 58, 11.76, 'E')
-    };
-
-    const POINT_2 = {
-      lat: dms(23, 24, 1.56, 'N'),
-      lng: dms(90, 58, 1.83, 'E')
-    };
-
-    const POINT_3 = {
-      lat: dms(23, 23, 58.24, 'N'),
-      lng: dms(90, 57, 51.90, 'E')
-    };
-
     // লকড লোকেশন পিন ও ডান পাশে নামসমূহ
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা' },
@@ -99,15 +83,34 @@
       { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার' }
     ];
 
+    // ৪টি লোকেশনের গড় কেন্দ্র (যাতে শুরু থেকেই সব পিন স্ক্রিনের ফোকাসে থাকে)
+    const PLACES_CENTER = {
+      lat: LOCKED_PLACES.reduce((s, p) => s + p.lat, 0) / LOCKED_PLACES.length,
+      lng: LOCKED_PLACES.reduce((s, p) => s + p.lng, 0) / LOCKED_PLACES.length
+    };
+
+    // প্রথম, দ্বিতীয় ও তৃতীয় টার্গেট কোঅর্ডিনেট
+    const POINT_1 = { ...PLACES_CENTER };
+
+    const POINT_2 = {
+      lat: 23.40037751149259,
+      lng: 90.95744546083051
+    };
+
+    const POINT_3 = {
+      lat: 23.400076117160385,
+      lng: 90.96412089960093
+    };
+
     // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
     // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
-    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
-    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
-    const CALLOUT_3_TITLE = 'খাল প্রান্ত পয়েন্ট';
+    const CALLOUT_1_TITLE = 'কাদুটি এলাকা কেন্দ্র';
+    const CALLOUT_2_TITLE = 'কাদুটি মাঠ';
+    const CALLOUT_3_TITLE = 'কাদুট বাজার';
 
     const CONFIG = {
       firstPhaseSec: 10.0,
@@ -118,8 +121,8 @@
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      startZoomZ: 10.0,
-      midRiseZoomZ: 13.5,
+      startZoomZ: 14.2,             // শুরু থেকেই ৪টি পিন স্ক্রিনের ভেতরে ফোকাসে রাখতে উপযোগী জুম
+      midRiseZoomZ: 15.6,
       finalTargetZoomZ: 17.5,
       tiltDeg: 45,
       maxTranslateZ: 210,
@@ -132,7 +135,10 @@
       calloutTitleFontSizePx: 13,
       topOffsetPx: 144,
       yellowBoxHighlight: '#facc15',
-      pinRingColor: '#6b8299'
+      pinRingColor: '#6b8299',
+      basePinRadiusPx: 6.5,         // বেস পিন রেডিয়াস (জুম বাড়লে বড় হবে)
+      baseLabelFontPx: 11.5,        // বেস নাম ফন্ট সাইজ (জুম বাড়লে বড় হবে)
+      rightLabelGapInches: 0.15     // পিনের ডান প্রান্ত থেকে 0.15 ইঞ্চি ডানে নাম
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -438,24 +444,27 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // পাঠানো লোকেশন আইকনের আদলে ছোট পিন আইকন ও ডান পাশে নাম লক করে আঁকা
+    // জুম বাড়ার সাথে সাথে পিন ও লেখা ছোট থেকে বড় হয়; পিনের ডান প্রান্ত থেকে 0.15 ইঞ্চি (14.4px) ডানে নাম বসে
     function drawLockedLocationPinWithLabel(place) {
       const s = projectLatLngToScreen(place.lat, place.lng);
-      if (s.x < -80 || s.x > vw + 180 || s.y < -80 || s.y > vh + 80) return;
+      if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) return;
+
+      // startZoomZ (14.2) থেকে finalTargetZoomZ (17.5) পর্যন্ত জুম অনুযায়ী স্কেল (0.72x -> 1.65x)
+      const zoomProgress = Math.max(0, Math.min(1.6, (cam.zoom - CONFIG.startZoomZ) / 3.3));
+      const pinScale = 0.72 + zoomProgress * 0.93;
+
+      const rOuter = CONFIG.basePinRadiusPx * pinScale;
+      const cy = -rOuter * 1.52;
+      const tipY = 0;
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
 
-      // ছোট পিন জ্যামিতি (টিপ ঠিক কোঅর্ডিনেট (0,0)-এ লকড)
-      const rOuter = 8.5;
-      const cy = -13;
-      const tipY = 0;
-
-      // ড্রপ শ্যাডো ও সাদা পিন বডি
+      // ড্রপ শ্যাডো ও সাদা পিন বডি (টিপ ঠিক (0,0) কোঅর্ডিনেটে লকড)
       hudCtx.save();
       hudCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
-      hudCtx.shadowBlur = 4;
-      hudCtx.shadowOffsetY = 2;
+      hudCtx.shadowBlur = 4 * pinScale;
+      hudCtx.shadowOffsetY = 2 * pinScale;
 
       hudCtx.fillStyle = '#ffffff';
       hudCtx.beginPath();
@@ -477,15 +486,19 @@
       hudCtx.arc(0, cy, rOuter * 0.28, 0, Math.PI * 2);
       hudCtx.fill();
 
-      // পিনের ডান পাশে স্থানের নাম
-      const labelX = rOuter + 6;
-      const labelY = cy + 1;
-      hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      // পিনের ডান প্রান্ত (+rOuter) থেকে ঠিক 0.15 ইঞ্চি (14.4px) ডানে স্থানের নাম
+      const rightEdgeX = rOuter;
+      const gapPx = CONFIG.rightLabelGapInches * 96; // 0.15in = 14.4px
+      const labelX = rightEdgeX + gapPx;
+      const labelY = cy + 1 * pinScale;
+      const fontPx = Math.max(10, CONFIG.baseLabelFontPx * pinScale);
+
+      hudCtx.font = `700 ${fontPx.toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       hudCtx.textAlign = 'left';
       hudCtx.textBaseline = 'middle';
       hudCtx.lineJoin = 'round';
-      hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-      hudCtx.lineWidth = 3.4;
+      hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+      hudCtx.lineWidth = Math.max(2.4, 3.4 * pinScale);
       hudCtx.strokeText(place.name, labelX, labelY);
       hudCtx.fillStyle = '#0f172a';
       hudCtx.fillText(place.name, labelX, labelY);
@@ -727,7 +740,7 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // লকড লোকেশন আইকন ও ডান পাশে নামসমূহ
+      // কোঅর্ডিনেট বরাবর লকড পিন ও পিনের ডান প্রান্ত থেকে 0.15 ইঞ্চি (14.4px) ডানে প্রতিটি স্থানের নাম
       LOCKED_PLACES.forEach((place) => drawLockedLocationPinWithLabel(place));
 
       // ১ম ও ২য় শীর্ষ টাইটেল
