@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Dual 25px Titles with Box Highlight & Pure Callouts (20s)</title>
+  <title>OpenStreetMap - 20px Sequential Titles with Fade Out (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -114,8 +114,8 @@
       steadyScale: 1.65,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
       lilacLeaderColor: '#a855f7',
-      topTitleFontSizePx: 25,        // শীর্ষ টাইটেল ২৫ পিক্সেল
-      calloutTitleFontSizePx: 13,    // কলআউট টাইটেল আগের মতো ১৩ পিক্সেল
+      topTitleFontSizePx: 20,        // শীর্ষ টাইটেল ২০ পিক্সেল
+      calloutTitleFontSizePx: 13,    // কলআউট টাইটেল ১৩ পিক্সেল
       topOffsetPx: 144,              // 1.5 ইঞ্চি = 144px
       yellowBoxHighlight: '#facc15'  // শেষ শব্দের পুরো অংশজুড়ে হলুদ বক্স হাইলাইট
     };
@@ -457,17 +457,18 @@
     }
 
     /**
-     * শব্দে-শব্দে ডানে সুইপ অ্যানিমেশন।
-     * highlightLastWordAsBox = true হলে শেষ শব্দের পুরো অংশজুড়ে হলুদ বক্স হাইলাইট ডানে সুইপ হয়ে বসে।
-     * কলআউটের ক্ষেত্রে highlightLastWordAsBox = false (কোনো হলুদ হাইলাইট নেই)।
+     * শব্দে-শব্দে ডানে সুইপ অ্যানিমেশন + সামগ্রিক ফেড (fadeAlpha)।
+     * highlightLastWordAsBox = true হলে শেষ শব্দের পুরো অংশজুড়ে হলুদ বক্স হাইলাইট সুইপ হয়।
      */
-    function drawWordSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox) {
-      if (progress01 <= 0.005) return;
+    function drawWordSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
+      if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
+      const fAlpha = Math.max(0, Math.min(1, fadeAlpha));
       const words = titleText.trim().split(/\s+/);
       if (words.length === 0) return;
 
       ctx.save();
+      ctx.globalAlpha = fAlpha;
       ctx.font = `800 ${fontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
@@ -486,7 +487,7 @@
 
       let curX = startX;
       const n = words.length;
-      const strokeW = Math.max(2.6, fontSizePx * 0.14);
+      const strokeW = Math.max(2.4, fontSizePx * 0.14);
 
       for (let i = 0; i < n; i++) {
         const word = words[i];
@@ -508,11 +509,10 @@
           ctx.rect(curX - 6, clipTop, (wWidth + 12) * easeT, clipHeight);
           ctx.clip();
 
-          ctx.globalAlpha = easeT;
+          ctx.globalAlpha = fAlpha * easeT;
 
           if (isLastWord) {
-            // শেষ শব্দের পুরো অংশজুড়ে বক্স টাইপ হলুদ হাইলাইট সুইপ
-            const padX = 5;
+            const padX = 4;
             const boxX = curX - padX;
             const boxY = baselineY - fontSizePx * 1.05;
             const boxW = wWidth + padX * 2;
@@ -540,7 +540,7 @@
       ctx.restore();
     }
 
-    // পিওর লাইন-টাইপ কলআউট: কোনো হলুদ হাইলাইট নেই, ওপরে টাইটেল ও নিচে কিলোমিটার
+    // পিওর লাইন-টাইপ কলআউট (কোনো হলুদ হাইলাইট নেই, ওপরে টাইটেল ও নিচে কিলোমিটার)
     function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -576,7 +576,6 @@
       if (textPart > 0) {
         const txLeft = elbowX + 2;
 
-        // কলআউট টাইটেল (হলুদ হাইলাইট ছাড়া স্বাভাবিক সুইপ)
         drawWordSweepTitle(
           hudCtx,
           titleText,
@@ -585,10 +584,10 @@
           'left',
           textPart,
           CONFIG.calloutTitleFontSizePx,
-          false
+          false,
+          1
         );
 
-        // লাইনের নিচে শুধু কিলোমিটার প্রকাশ
         hudCtx.globalAlpha = p * textPart;
         hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textAlign = 'left';
@@ -606,6 +605,7 @@
 
     let trimRatio = 0;
     let topBanner1Reveal = 0;
+    let topBanner1Fade = 1;
     let topBanner2Reveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
@@ -660,7 +660,7 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // ওপরের স্ক্রিন থেকে 1.5 ইঞ্চি (144px) নিচে ডান ও বামের সেন্টারে ১ম ও ২য় টাইটেল (25px)
+      // ১ম টাইটেল: 0.4s থেকে 3.2s সুইপ; শেষ হওয়ার 1s পর (4.2s থেকে 4.8s) ফেড আউট
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_1,
@@ -669,18 +669,21 @@
         'center',
         topBanner1Reveal,
         CONFIG.topTitleFontSizePx,
-        true
+        true,
+        topBanner1Fade
       );
 
+      // ২য় টাইটেল: ১ম টাইটেল ফেড আউট হওয়ার পর (4.9s থেকে) ঠিক একই অবস্থানে সুইপ
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_2,
         vw / 2,
-        CONFIG.topOffsetPx + 34,
+        CONFIG.topOffsetPx,
         'center',
         topBanner2Reveal,
         CONFIG.topTitleFontSizePx,
-        true
+        true,
+        1
       );
 
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
@@ -702,6 +705,7 @@
       lastTs = null;
       trimRatio = 0;
       topBanner1Reveal = 0;
+      topBanner1Fade = 1;
       topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
@@ -723,10 +727,18 @@
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      // ১ম শীর্ষ টাইটেল: 0.4s থেকে 3.2s (2.8s ব্যাপ্তি)
+      // ১ম টাইটেল: 0.4s থেকে 3.2s পর্যন্ত সুইপ (3.2s-এ শেষ)
       topBanner1Reveal = elapsed >= 0.4 ? Math.min(1, (elapsed - 0.4) / 2.8) : 0;
-      // ২য় শীর্ষ টাইটেল ("কালাখাল নামে পরিচিত"): 3.5s থেকে 6.1s (2.6s ব্যাপ্তি)
-      topBanner2Reveal = elapsed >= 3.5 ? Math.min(1, (elapsed - 3.5) / 2.6) : 0;
+
+      // ১ম টাইটেল শেষ হওয়ার (3.2s) 1 সেকেন্ড পর অর্থাৎ 4.2s থেকে ফেড আউট শুরু (4.2s - 4.8s)
+      if (elapsed <= 4.2) {
+        topBanner1Fade = 1;
+      } else {
+        topBanner1Fade = Math.max(0, 1 - (elapsed - 4.2) / 0.6);
+      }
+
+      // ১ম টাইটেল ফেড আউট হওয়ার পর (4.9s থেকে) ঠিক একই অবস্থানে ২য় টাইটেল শুরু (4.9s - 7.1s)
+      topBanner2Reveal = elapsed >= 4.9 ? Math.min(1, (elapsed - 4.9) / 2.2) : 0;
 
       if (elapsed <= CONFIG.firstPhaseSec) {
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
@@ -784,6 +796,7 @@
       elapsed = TOTAL_DURATION_SEC;
       trimRatio = 1;
       topBanner1Reveal = 1;
+      topBanner1Fade = 0;
       topBanner2Reveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
@@ -801,4 +814,4 @@
     requestAnimationFrame(loop);
   </script>
 </body>
-</html
+</html>
