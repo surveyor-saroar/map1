@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & 25deg Back Rotation (30s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Water Flow (37s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -103,7 +103,7 @@
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
-    <button class="btn" id="replayBtn">আবার চালান (30s)</button>
+    <button class="btn" id="replayBtn">আবার চালান (37s)</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
@@ -123,73 +123,65 @@
       return val;
     }
 
-    // পয়েন্ট ৪ (ট্রিম-৩) ও ভায়া-৭ মুছে দেওয়া হয়েছে।
-    // ধাপ-১ (0s -> 7s): পয়েন্ট 1 (ট্রিম-0) থেকে ভায়া 1, ভায়া 2 ফলো করে পয়েন্ট 2 (ট্রিম-1) পর্যন্ত
-    // ধাপ-২ (7s -> 15s): পয়েন্ট 2 (ট্রিম-1) থেকে ভায়া 3, ভায়া 4, ভায়া 5 ফলো করে পয়েন্ট 3 (ট্রিম-3) পর্যন্ত
+    // ধাপ-১ (0s -> 7s): পয়েন্ট 1 (ট্রিম-0) -> ভায়া 1, ভায়া 2 -> পয়েন্ট 2 (ট্রিম-1)
+    // বিরতি (7s -> 12s): পয়েন্ট 2-এ ৫ সেকেন্ড স্টে করবে
+    // ধাপ-২ / তৃতীয় ট্রিম অংশ (12s -> 27s, ১৫ সেকেন্ড সময় নিয়ে): পয়েন্ট 2 -> ভায়া 3, ভায়া 4, ভায়া 5 -> শেষ ট্রিম পয়েন্ট (পয়েন্ট 3)
     const ROUTE_NODES = [
       {
         id: 'trim-0',
         label: 'পয়েন্ট 1 (ট্রিম-0)',
         type: 'point',
         lat: dms(23, 24, 4.89, 'N'),
-        lng: dms(90, 58, 11.76, 'E'),
-        pauseMs: 0
+        lng: dms(90, 58, 11.76, 'E')
       },
       {
         id: 'via-1',
         label: 'ভায়া 1',
         type: 'via',
         lat: 23.400591168650188,
-        lng: 90.96797107624579,
-        pauseMs: 0
+        lng: 90.96797107624579
       },
       {
         id: 'via-2',
         label: 'ভায়া 2',
         type: 'via',
         lat: 23.400403184935648,
-        lng: 90.96706828681177,
-        pauseMs: 0
+        lng: 90.96706828681177
       },
       {
         id: 'trim-1',
         label: 'পয়েন্ট 2 (ট্রিম-1)',
         type: 'point',
         lat: dms(23, 23, 58.24, 'N'),
-        lng: dms(90, 57, 51.90, 'E'),
-        pauseMs: 600
+        lng: dms(90, 57, 51.90, 'E')
       },
       {
         id: 'via-3',
         label: 'ভায়া 3',
         type: 'via',
         lat: 23.398975459004813,
-        lng: 90.96309331778524,
-        pauseMs: 0
+        lng: 90.96309331778524
       },
       {
         id: 'via-4',
         label: 'ভায়া 4',
         type: 'via',
         lat: 23.39882530078426,
-        lng: 90.96222964645563,
-        pauseMs: 0
+        lng: 90.96222964645563
       },
       {
         id: 'via-5',
         label: 'ভায়া 5',
         type: 'via',
         lat: 23.39911999463131,
-        lng: 90.95989692757055,
-        pauseMs: 0
+        lng: 90.95989692757055
       },
       {
         id: 'point-3',
-        label: 'পয়েন্ট 3 (ট্রিম-3)',
+        label: 'শেষ ট্রিম পয়েন্ট (পয়েন্ট 3)',
         type: 'point',
         lat: 23.399014014101642,
-        lng: 90.9583189425169,
-        pauseMs: 0
+        lng: 90.9583189425169
       }
     ];
 
@@ -208,18 +200,21 @@
     // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
-    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
-    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
+    const CALLOUT_1_TITLE = 'কাদুটি বাজার ব্রীজ';     // দ্বিতীয় ট্রিম পয়েন্টের নাম
+    const CALLOUT_2_TITLE = 'কাদুট-চাঁদসার মাঠ';      // শেষ ট্রিম পয়েন্টের উপরের নাম
 
     const CONFIG = {
-      step1EndSec: 7.0,        // ধাপ-১: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2 (7 সেকেন্ড পর্যন্ত)
-      step2EndSec: 15.0,       // ধাপ-২: পয়েন্ট 2 -> ভায়া 3, 4, 5 -> পয়েন্ট 3 (15 সেকেন্ড পর্যন্ত)
-      mainRotationSec: 20.0,   // প্রথম ২০ সেকেন্ডে -45deg রোটেশন ও জুম
-      thirdPhaseSec: 10.0,     // ২০-৩০ সেকেন্ডে +25deg ব্যাক রোটেশন (মোট ৩০ সেকেন্ড)
+      step1EndSec: 7.0,         // ধাপ-১: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2 (0s থেকে 7s)
+      point2StaySec: 5.0,       // দ্বিতীয় পয়েন্টে এসে ৫ সেকেন্ড স্টে করবে (7s থেকে 12s)
+      step2DurationSec: 15.0,   // ৫ সেকেন্ড পর তৃতীয় ট্রিমের কাজ চলমান থাকবে ও সময় নিবে ১৫ সেকেন্ড (12s থেকে 27s)
+      tailHoldSec: 10.0,        // শেষ ট্রিম পয়েন্টে পৌঁছানোর পর ব্যাক রোটেশন ও স্থির দৃশ্য (27s থেকে 37s)
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      thinLineColor: '#00bfa5',
-      thinLineWidth: 2.2,
+      // খালের ট্রিম লাইন: নিচে সলিড কালো মোটা কালি, উপরে সাদা নদীর পানি প্রবাহ
+      canalBlackWidth: 6.8,
+      canalBlackColor: '#090d16',
+      waterFlowWidth: 2.3,
+      waterFlowColor: '#ffffff',
       minZoom: 4,
       maxZoom: 19,
       startZoomZ: 14.5,
@@ -242,7 +237,9 @@
       showNodeMarkers: false
     };
 
-    const TOTAL_DURATION_SEC = CONFIG.mainRotationSec + CONFIG.thirdPhaseSec;
+    const STEP2_START_SEC = CONFIG.step1EndSec + CONFIG.point2StaySec; // 12.0s
+    const STEP2_END_SEC = STEP2_START_SEC + CONFIG.step2DurationSec;  // 27.0s
+    const TOTAL_DURATION_SEC = STEP2_END_SEC + CONFIG.tailHoldSec;    // 37.0s
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -440,7 +437,7 @@
     const step1ControlNodes = ROUTE_NODES.slice(0, 4);
     const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(step1ControlNodes, 18));
 
-    // ধাপ-২ পথ: পয়েন্ট 2 (index 3) -> ভায়া 3 (4) -> ভায়া 4 (5) -> ভায়া 5 (6) -> পয়েন্ট 3 (7)
+    // ধাপ-২ / তৃতীয় ট্রিম পথ: পয়েন্ট 2 (index 3) -> ভায়া 3 (4) -> ভায়া 4 (5) -> ভায়া 5 (6) -> পয়েন্ট 3 (7)
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
 
@@ -454,9 +451,7 @@
     const totalCanalMeters = step1Meters + step2Meters;
 
     function evaluateCanalTrimAt(elapsedSec) {
-      const pauseAtP2Sec = Math.max(0, (ROUTE_NODES[3].pauseMs || 0) / 1000);
-
-      // ০ থেকে ৭ সেকেন্ড: ধাপ-১ (পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2)
+      // ১) ০ থেকে ৭ সেকেন্ড: পয়েন্ট 1 -> ভায়া 1, 2 -> পয়েন্ট 2
       if (elapsedSec <= CONFIG.step1EndSec) {
         const r1 = CONFIG.step1EndSec > 0 ? elapsedSec / CONFIG.step1EndSec : 1;
         const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
@@ -464,31 +459,28 @@
           drawnPts: sampled1.subPts,
           currentPt: sampled1.headPt,
           traveledMeters: sampled1.meters,
-          isPausedAtP2: false,
+          isStayingAtP2: false,
           reachedPoint2: r1 >= 0.999,
           reachedPoint3: false
         };
       }
 
-      // ৭ সেকেন্ড থেকে ১৫ সেকেন্ড: ধাপ-২ (পয়েন্ট 2 -> ভায়া 3, 4, 5 -> পয়েন্ট 3)
-      if (elapsedSec <= CONFIG.step2EndSec) {
-        const step2Elapsed = elapsedSec - CONFIG.step1EndSec;
-        const step2TotalDur = Math.max(0.1, CONFIG.step2EndSec - CONFIG.step1EndSec);
+      // ২) ৭ সেকেন্ড থেকে ১২ সেকেন্ড: দ্বিতীয় পয়েন্টে এসে ৫ সেকেন্ড স্টে করবে
+      if (elapsedSec <= STEP2_START_SEC) {
+        return {
+          drawnPts: step1Metrics.pts.slice(),
+          currentPt: POINT_2,
+          traveledMeters: step1Meters,
+          isStayingAtP2: true,
+          reachedPoint2: true,
+          reachedPoint3: false
+        };
+      }
 
-        // পয়েন্ট 2-এ পৌঁছানোর পর সংক্ষিপ্ত পজ (600ms)
-        if (step2Elapsed <= pauseAtP2Sec) {
-          return {
-            drawnPts: step1Metrics.pts.slice(),
-            currentPt: POINT_2,
-            traveledMeters: step1Meters,
-            isPausedAtP2: true,
-            reachedPoint2: true,
-            reachedPoint3: false
-          };
-        }
-
-        const moveDur2 = Math.max(0.1, step2TotalDur - pauseAtP2Sec);
-        const r2 = (step2Elapsed - pauseAtP2Sec) / moveDur2;
+      // ৩) ১২ সেকেন্ড থেকে ২৭ সেকেন্ড (১৫ সেকেন্ড সময় নিয়ে): তৃতীয় ট্রিম অংশ (পয়েন্ট 2 -> ভায়া 3, 4, 5 -> শেষ ট্রিম পয়েন্ট)
+      if (elapsedSec <= STEP2_END_SEC) {
+        const moveElapsed = elapsedSec - STEP2_START_SEC;
+        const r2 = CONFIG.step2DurationSec > 0 ? moveElapsed / CONFIG.step2DurationSec : 1;
         const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
         const combinedPts = [
           ...step1Metrics.pts,
@@ -499,18 +491,18 @@
           drawnPts: combinedPts,
           currentPt: sampled2.headPt,
           traveledMeters: step1Meters + sampled2.meters,
-          isPausedAtP2: false,
+          isStayingAtP2: false,
           reachedPoint2: true,
           reachedPoint3: r2 >= 0.999
         };
       }
 
-      // ১৫ সেকেন্ডের পর সম্পূর্ণ লাইন স্থির থাকবে
+      // ৪) ২৭ সেকেন্ডের পর সম্পূর্ণ লাইন ও শেষ ট্রিম পয়েন্ট স্থির থাকবে
       return {
         drawnPts: FULL_CANAL_PATH,
         currentPt: POINT_3,
         traveledMeters: totalCanalMeters,
-        isPausedAtP2: false,
+        isStayingAtP2: false,
         reachedPoint2: true,
         reachedPoint3: true
       };
@@ -811,36 +803,87 @@
       hudCtx.restore();
     }
 
-    function drawThreeColorWaveHUD(pt, timeSec, alpha = 1, isPausedAtPoint = false) {
+    // খালের ট্রিম লাইন: নিচে সলিড কালো মোটা কালি + উপরে সাদা নদীর পানি প্রবাহ (প্রবহমান স্রোতসহ)
+    function drawCanalWithWaterFlow(pts, timeSec) {
+      if (pts.length < 2) return;
+      const scr = pts.map((p) => toCanvas(p.lat, p.lng));
+
+      const tracePath = () => {
+        geoCtx.beginPath();
+        geoCtx.moveTo(scr[0].x, scr[0].y);
+        for (let i = 1; i < scr.length; i++) {
+          geoCtx.lineTo(scr[i].x, scr[i].y);
+        }
+      };
+
+      // ১. নিচের স্তর: সলিড কালো মোটা কালি
+      geoCtx.save();
+      geoCtx.strokeStyle = CONFIG.canalBlackColor;
+      geoCtx.lineWidth = CONFIG.canalBlackWidth;
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+      geoCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      geoCtx.shadowBlur = 4;
+      tracePath();
+      geoCtx.stroke();
+      geoCtx.restore();
+
+      // ২. মাঝের স্তর: স্বচ্ছ সাদা বেস পানি
+      geoCtx.save();
+      geoCtx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      geoCtx.lineWidth = CONFIG.waterFlowWidth + 0.8;
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+      tracePath();
+      geoCtx.stroke();
+      geoCtx.restore();
+
+      // ৩. উপরের স্তর: সাদা নদীর পানি প্রবাহ (প্রবহমান স্রোতের ঢেউ)
+      geoCtx.save();
+      geoCtx.strokeStyle = CONFIG.waterFlowColor;
+      geoCtx.lineWidth = CONFIG.waterFlowWidth;
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+      geoCtx.setLineDash([12, 9]);
+      geoCtx.lineDashOffset = -(timeSec * 36);
+      geoCtx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      geoCtx.shadowBlur = 3;
+      tracePath();
+      geoCtx.stroke();
+      geoCtx.restore();
+    }
+
+    // প্রতিটি পয়েন্টে ওয়েভ লক হয়ে বসবে
+    function drawLockedPointWaveHUD(pt, timeSec, alpha = 1, isHighlighted = false) {
       if (alpha <= 0.01) return;
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
 
-      const waveScale = isPausedAtPoint ? 1.35 : 1.0;
-      const maxRadius = isPausedAtPoint ? 38 : 28;
+      const maxRadius = isHighlighted ? 34 : 26;
+      const period = isHighlighted ? 1.45 : 1.95;
 
       CONFIG.waveColors.forEach((color, idx) => {
-        const period = isPausedAtPoint ? 1.35 : 2.1;
         const phase = ((timeSec / period) + idx * (1 / 3)) % 1;
-        const radius = 6 + phase * maxRadius;
-        const waveAlpha = (1 - phase) * 0.85 * alpha;
+        const radius = 5 + phase * maxRadius;
+        const waveAlpha = (1 - phase) * 0.88 * alpha;
 
         hudCtx.strokeStyle = color;
         hudCtx.globalAlpha = Math.max(0, Math.min(1, waveAlpha));
-        hudCtx.lineWidth = isPausedAtPoint ? 2.6 : 2.1;
+        hudCtx.lineWidth = isHighlighted ? 2.5 : 2.0;
         hudCtx.beginPath();
         hudCtx.arc(0, 0, radius, 0, Math.PI * 2);
         hudCtx.stroke();
       });
 
+      // লকড পয়েন্ট কোর বিন্দু
       hudCtx.globalAlpha = alpha;
-      hudCtx.fillStyle = isPausedAtPoint ? '#facc15' : '#ff595e';
-      hudCtx.strokeStyle = '#0f172a';
-      hudCtx.lineWidth = 1.6;
+      hudCtx.fillStyle = isHighlighted ? '#facc15' : '#ffffff';
+      hudCtx.strokeStyle = '#090d16';
+      hudCtx.lineWidth = 2.0;
       hudCtx.beginPath();
-      hudCtx.arc(0, 0, 4.3 * waveScale * 0.82, 0, Math.PI * 2);
+      hudCtx.arc(0, 0, isHighlighted ? 4.8 : 4.0, 0, Math.PI * 2);
       hudCtx.fill();
       hudCtx.stroke();
 
@@ -935,7 +978,7 @@
 
       const elbowX = 24;
       const elbowY = -42;
-      const horizLen = 96;
+      const horizLen = 104;
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
@@ -950,7 +993,7 @@
       // পয়েন্ট বিন্দু হাইলাইট
       hudCtx.fillStyle = CONFIG.lilacLeaderColor;
       hudCtx.beginPath();
-      hudCtx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      hudCtx.arc(0, 0, 3.4, 0, Math.PI * 2);
       hudCtx.fill();
 
       // কলআউট লিডার লাইন
@@ -998,7 +1041,7 @@
 
     let drawnPathPts = [];
     let currentHeadPt = POINT_1;
-    let isAtPausePoint = false;
+    let isStayingAtPoint2 = false;
     let currentTraveledMeters = 0;
     let topBanner1Reveal = 0;
     let topBanner1Fade = 1;
@@ -1018,25 +1061,8 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      if (drawnPathPts.length > 1) {
-        const scr = drawnPathPts.map((p) => toCanvas(p.lat, p.lng));
-
-        geoCtx.save();
-        geoCtx.strokeStyle = CONFIG.thinLineColor;
-        geoCtx.lineWidth = CONFIG.thinLineWidth;
-        geoCtx.lineCap = 'round';
-        geoCtx.lineJoin = 'round';
-        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.55)';
-        geoCtx.shadowBlur = 3;
-
-        geoCtx.beginPath();
-        geoCtx.moveTo(scr[0].x, scr[0].y);
-        for (let i = 1; i < scr.length; i++) {
-          geoCtx.lineTo(scr[i].x, scr[i].y);
-        }
-        geoCtx.stroke();
-        geoCtx.restore();
-      }
+      // নিচে সলিড কালো মোটা কালি + উপরে সাদা নদীর পানি প্রবাহ
+      drawCanalWithWaterFlow(drawnPathPts, currentElapsedSec);
 
       updateLockedSvgPins();
 
@@ -1071,22 +1097,29 @@
       const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      // পয়েন্ট-১, পয়েন্ট-২ ও পয়েন্ট-৩ ওয়েভ
-      drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1, false);
+      // প্রতিটি পয়েন্টে ওয়েভ লক হয়ে বসবে:
+      // ১) পয়েন্ট ১-এ স্থায়ীভাবে লকড ওয়েভ
+      drawLockedPointWaveHUD(POINT_1, currentElapsedSec, 1, false);
+
+      // ২) দ্বিতীয় পয়েন্টে পৌঁছানোর পর সেখানে লকড ওয়েভ বসে থাকবে (স্টে চলাকালীন হাইলাইটসহ)
       if (point2WaveAlpha > 0) {
-        drawThreeColorWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isAtPausePoint);
-      }
-      if (point3WaveAlpha > 0) {
-        drawThreeColorWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, false);
-      }
-      if (currentHeadPt) {
-        drawThreeColorWaveHUD(currentHeadPt, currentElapsedSec, 1, isAtPausePoint);
+        drawLockedPointWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isStayingAtPoint2);
       }
 
-      // কলআউট ১: ট্রিম পয়েন্ট-২ এ আসার সাথে সাথে উপরে এরিয়ার নাম ও নিচে কিমি শো করবে
+      // ৩) শেষ ট্রিম পয়েন্টে পৌঁছানোর পর সেখানে লকড ওয়েভ বসে থাকবে
+      if (point3WaveAlpha > 0) {
+        drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, true);
+      }
+
+      // চলমান ট্রিম হেডের সাথে ওয়েভ (যখন পয়েন্ট ২ বা ৩-এ লক হয়ে স্থির অবস্থায় নেই)
+      if (currentHeadPt && !isStayingAtPoint2 && currentElapsedSec < STEP2_END_SEC) {
+        drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, false);
+      }
+
+      // দ্বিতীয় ট্রিম কলআউট: "কাদুটি বাজার ব্রীজ" + কিমি
       drawPureLineCallout(POINT_2, CALLOUT_1_TITLE, step1Km, callout1Reveal);
 
-      // কলআউট ২: ট্রিম পয়েন্ট-৩ এ আসার সাথে সাথে উপরে এরিয়ার নাম ও নিচে মোট কিমি শো করবে
+      // শেষ ট্রিম কলআউট: "কাদুট-চাঁদসার মাঠ" + মোট কিমি
       drawPureLineCallout(POINT_3, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
 
@@ -1097,7 +1130,7 @@
       lastTs = null;
       drawnPathPts = [];
       currentHeadPt = POINT_1;
-      isAtPausePoint = false;
+      isStayingAtPoint2 = false;
       currentTraveledMeters = 0;
       topBanner1Reveal = 0;
       topBanner1Fade = 1;
@@ -1125,66 +1158,77 @@
       const trimState = evaluateCanalTrimAt(elapsed);
       drawnPathPts = trimState.drawnPts;
       currentHeadPt = trimState.currentPt;
-      isAtPausePoint = trimState.isPausedAtP2;
+      isStayingAtPoint2 = trimState.isStayingAtP2;
       currentTraveledMeters = trimState.traveledMeters;
 
-      const main20Prog = Math.min(1, elapsed / CONFIG.mainRotationSec);
-      const main20Ease = easeInOutCubic(main20Prog);
+      // প্রথম ২৭ সেকেন্ড জুড়ে মূল ক্যামেরা প্যান, জুম ও -45deg রোটেশন; পরের ১০ সেকেন্ডে +25deg ব্যাক রোটেশন
+      const mainMoveProg = Math.min(1, elapsed / STEP2_END_SEC);
+      const mainMoveEase = easeInOutCubic(mainMoveProg);
 
-      // শীর্ষ টাইটেল ১ ও ২ আগের নিয়মেই চলবে
+      // শীর্ষ টাইটেল ১ ও ২
       topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 1.3) : 0;
       if (elapsed <= 6.2) {
         topBanner1Fade = 1;
       } else {
         topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
-      topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 1.2) : 0;
+      topBanner2Reveal = elapsed >= 12.5 ? Math.min(1, (elapsed - 12.5) / 1.2) : 0;
 
-      // কলআউট ১: ধাপ-১ শেষ হয়ে পয়েন্ট ২-এ পৌঁছানোর সাথে সাথে (7.0s থেকে) প্রকাশ পাবে
+      // দ্বিতীয় পয়েন্টে পৌঁছানোর সাথে সাথে (7.0s থেকে) লকড ওয়েভ ও "কাদুটি বাজার ব্রীজ" কলআউট প্রকাশ পাবে
       if (elapsed >= CONFIG.step1EndSec) {
-        point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.5);
-        callout1Reveal = Math.min(1, (elapsed - CONFIG.step1EndSec) / 1.1);
+        point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.45);
+        callout1Reveal = Math.min(1, (elapsed - CONFIG.step1EndSec) / 1.0);
       } else {
         point2WaveAlpha = 0;
         callout1Reveal = 0;
       }
 
-      // কলআউট ২: ধাপ-২ শেষ হয়ে পয়েন্ট ৩ (ট্রিম-৩)-এ পৌঁছানোর সাথে সাথে (15.0s থেকে) প্রকাশ পাবে
-      if (elapsed >= CONFIG.step2EndSec) {
-        point3WaveAlpha = Math.min(1, (elapsed - CONFIG.step2EndSec) / 0.5);
-        callout2Reveal = Math.min(1, (elapsed - CONFIG.step2EndSec) / 1.1);
+      // শেষ ট্রিম পয়েন্টে পৌঁছানোর সাথে সাথে (27.0s থেকে) লকড ওয়েভ ও "কাদুট-চাঁদসার মাঠ" কলআউট প্রকাশ পাবে
+      if (elapsed >= STEP2_END_SEC) {
+        point3WaveAlpha = Math.min(1, (elapsed - STEP2_END_SEC) / 0.45);
+        callout2Reveal = Math.min(1, (elapsed - STEP2_END_SEC) / 1.0);
       } else {
         point3WaveAlpha = 0;
         callout2Reveal = 0;
       }
 
       if (autoCameraActive) {
+        const p2HoldLat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * 0.45;
+        const p2HoldLng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * 0.45;
+
         if (elapsed <= CONFIG.step1EndSec) {
+          // 0s -> 7s: পয়েন্ট ১ থেকে পয়েন্ট ২-এর দিকে অগ্রসর
           const p1Ease = easeInOutCubic(elapsed / CONFIG.step1EndSec);
-          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * (p1Ease * 0.35);
-          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * (p1Ease * 0.35);
+          cam.lat = POINT_1.lat + (p2HoldLat - POINT_1.lat) * p1Ease;
+          cam.lng = POINT_1.lng + (p2HoldLng - POINT_1.lng) * p1Ease;
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
-          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
-        } else if (elapsed <= CONFIG.mainRotationSec) {
-          const p2Prog = (elapsed - CONFIG.step1EndSec) / (CONFIG.mainRotationSec - CONFIG.step1EndSec);
+        } else if (elapsed <= STEP2_START_SEC) {
+          // 7s -> 12s: দ্বিতীয় পয়েন্টে ৫ সেকেন্ড স্টে চলাকালীন ক্যামেরাও স্থির থাকবে
+          cam.lat = p2HoldLat;
+          cam.lng = p2HoldLng;
+          cam.zoom = CONFIG.midRiseZoomZ;
+        } else if (elapsed <= STEP2_END_SEC) {
+          // 12s -> 27s (১৫ সেকেন্ড): তৃতীয় ট্রিমের সাথে শেষ ট্রিম পয়েন্টের দিকে অগ্রসর
+          const p2Prog = (elapsed - STEP2_START_SEC) / CONFIG.step2DurationSec;
           const p2Ease = easeInOutCubic(p2Prog);
-          const startLat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * 0.35;
-          const startLng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * 0.35;
-          cam.lat = startLat + (POINT_3.lat - startLat) * p2Ease;
-          cam.lng = startLng + (POINT_3.lng - startLng) * p2Ease;
+          cam.lat = p2HoldLat + (POINT_3.lat - p2HoldLat) * p2Ease;
+          cam.lng = p2HoldLng + (POINT_3.lng - p2HoldLng) * p2Ease;
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
-          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
         } else {
+          // 27s -> 37s: শেষ ট্রিম পয়েন্টে স্থির
           cam.lat = POINT_3.lat;
           cam.lng = POINT_3.lng;
           cam.zoom = CONFIG.finalTargetZoomZ;
-          cam.posZ = 0;
         }
 
-        const rotAfter20s = elapsed > CONFIG.mainRotationSec
-          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - CONFIG.mainRotationSec) / CONFIG.thirdPhaseSec)
+        cam.posZ = elapsed <= STEP2_END_SEC
+          ? CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase)
           : 0;
-        cam.rotZ = CONFIG.finalRotationDeg * main20Ease + rotAfter20s;
+
+        const rotAfterEnd = elapsed > STEP2_END_SEC
+          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - STEP2_END_SEC) / CONFIG.tailHoldSec)
+          : 0;
+        cam.rotZ = CONFIG.finalRotationDeg * mainMoveEase + rotAfterEnd;
         cam.tiltX = CONFIG.tiltDeg;
       }
 
@@ -1215,7 +1259,7 @@
       elapsed = TOTAL_DURATION_SEC;
       drawnPathPts = FULL_CANAL_PATH;
       currentHeadPt = POINT_3;
-      isAtPausePoint = false;
+      isStayingAtPoint2 = false;
       currentTraveledMeters = totalCanalMeters;
       topBanner1Reveal = 1;
       topBanner1Fade = 0;
@@ -1237,4 +1281,4 @@
     requestAnimationFrame(loop);
   </script>
 </body>
-</html>
+</html
