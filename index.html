@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Fast Sweep Titles (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & 25deg Back Rotation (30s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -101,7 +101,7 @@
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
-    <button class="btn" id="replayBtn">আবার চালান (20s)</button>
+    <button class="btn" id="replayBtn">আবার চালান (30s)</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
@@ -151,6 +151,7 @@
     const CONFIG = {
       firstPhaseSec: 10.0,
       secondPhaseSec: 10.0,
+      thirdPhaseSec: 10.0,
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
@@ -163,6 +164,7 @@
       tiltDeg: 45,
       maxTranslateZ: 210,
       finalRotationDeg: -45,
+      backRotationDeg: 25,
       perspectivePx: 950,
       steadyScale: 1.65,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
@@ -175,7 +177,8 @@
       pinHeightPx: 23
     };
 
-    const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec;
+    const MAIN_20S_DURATION = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec;
+    const TOTAL_DURATION_SEC = MAIN_20S_DURATION + CONFIG.thirdPhaseSec;
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -582,7 +585,6 @@
       hudCtx.restore();
     }
 
-    // শীর্ষ টাইটেলের দ্রুত শব্দ-সুইপ অ্যানিমেশন + শেষের শব্দে হলুদ হাইলাইট
     function drawFastSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
       if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
@@ -617,7 +619,6 @@
         const wWidth = wordWidths[i];
         const isLastWord = i === n - 1 && highlightLastWordAsBox;
 
-        // দ্রুত সুইপ টাইমিং
         const sliceStart = (i / n) * 0.52;
         const sliceEnd = sliceStart + 0.36;
         const rawT = Math.max(0, Math.min(1, (p - sliceStart) / (sliceEnd - sliceStart)));
@@ -664,7 +665,6 @@
       ctx.restore();
     }
 
-    // কলআউটের উপরের বা নিচের লেখায় কোনো পরিবর্তন নেই
     function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -846,9 +846,11 @@
       lastTs = ts;
 
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
-      const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      // ১ম টাইটেলের দ্রুত সুইপ ও ফেড আউট
+      // প্রথম ২০ সেকেন্ডের মূল ফেজ ও শেষের ১০ সেকেন্ডের (20s - 30s) ব্যাক-রোটেশন ফেজ
+      const main20Elapsed = Math.min(MAIN_20S_DURATION, elapsed);
+      const main20Ease = easeInOutCubic(main20Elapsed / MAIN_20S_DURATION);
+
       topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 1.3) : 0;
       if (elapsed <= 6.2) {
         topBanner1Fade = 1;
@@ -856,7 +858,6 @@
         topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
 
-      // ২য় টাইটেলের দ্রুত সুইপ
       topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 1.2) : 0;
 
       if (elapsed <= CONFIG.firstPhaseSec) {
@@ -872,8 +873,9 @@
           cam.lat = POINT_1.lat;
           cam.lng = POINT_1.lng;
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
+          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
         }
-      } else {
+      } else if (elapsed <= MAIN_20S_DURATION) {
         const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
         const p2Ease = easeInOutCubic(p2Prog);
 
@@ -886,13 +888,30 @@
           cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
           cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * p2Ease;
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
+          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * main20Ease);
+        }
+      } else {
+        // 20 সেকেন্ড পর পরবর্তী 10 সেকেন্ডে (20s - 30s) শুধু রোটেশন পেছনের দিকে 25 ডিগ্রী গিয়ে স্থির হবে
+        trimRatio = 1;
+        callout1Reveal = 1;
+        callout2Reveal = 1;
+        secondWaveAlpha = 1;
+
+        if (autoCameraActive) {
+          cam.lat = POINT_2.lat;
+          cam.lng = POINT_2.lng;
+          cam.zoom = CONFIG.finalTargetZoomZ;
+          cam.posZ = 0;
         }
       }
 
       if (autoCameraActive) {
-        cam.rotZ = CONFIG.finalRotationDeg * totalEase;
+        // 0s - 20s: 0° -> -45° ; 20s - 30s: -45° -> -20° (পেছনের দিকে 25° ঘুরে স্থির)
+        const rotAfter20s = elapsed > MAIN_20S_DURATION
+          ? CONFIG.backRotationDeg * easeInOutCubic((elapsed - MAIN_20S_DURATION) / CONFIG.thirdPhaseSec)
+          : 0;
+        cam.rotZ = CONFIG.finalRotationDeg * main20Ease + rotAfter20s;
         cam.tiltX = CONFIG.tiltDeg;
-        cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * totalEase);
       }
 
       render(elapsed);
@@ -906,7 +925,7 @@
       cam.lat = POINT_2.lat;
       cam.lng = POINT_2.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg;
+      cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
     });
@@ -924,7 +943,7 @@
       cam.lat = POINT_2.lat;
       cam.lng = POINT_2.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg;
+      cam.rotZ = CONFIG.finalRotationDeg + CONFIG.backRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
     });
