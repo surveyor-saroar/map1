@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - SVG Locked Location Pins & Labels (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Locked SVG Pins (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,7 +33,7 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
-    /* কোঅর্ডিনেট বরাবর লকড SVG পিন ও ডান পাশের নাম লেয়ার */
+    /* কোঅর্ডিনেট বরাবর লকড SVG পিন ও ডান পাশের নাম লেয়ার (কোনো ট্রিম বা ওয়েভ ছাড়া) */
     #pinsLayer {
       position: fixed;
       left: 0; top: 0;
@@ -59,7 +59,7 @@
     }
 
     .locked-pin-label {
-      /* পিনের ডান প্রান্ত থেকে 0.15 ইঞ্চি = 14.4px ডানে */
+      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে */
       margin-left: 14.4px;
       font-size: 13px;
       font-weight: 700;
@@ -109,7 +109,28 @@
   </div>
 
   <script>
-    // লকড লোকেশন পিন ও ডান পাশে নামসমূহ
+    function dms(deg, min, sec, dir) {
+      let val = deg + min / 60 + sec / 3600;
+      if (dir === 'S' || dir === 'W') val = -val;
+      return val;
+    }
+
+    // আসল ট্রিম ও ওয়েভের দুটি কোঅর্ডিনেট:
+    // ১. চান্দিনা উপজেলা বর্ডার লাইন থেকে ২. কাদুটি বাজার ব্রীজ পর্যন্ত
+    const POINT_1 = {
+      lat: dms(23, 24, 4.89, 'N'),
+      lng: dms(90, 58, 11.76, 'E')
+    };
+
+    const POINT_2 = {
+      lat: dms(23, 23, 58.24, 'N'),
+      lng: dms(90, 57, 51.90, 'E')
+    };
+
+    // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো (প্রয়োজনে এখানে যোগ করবেন)
+    const VIA_POINTS = [];
+
+    // শুধুমাত্র লকড লোকেশন পিন ও ডান পাশে নাম (এগুলোতে কোনো ট্রিম বা ওয়েভ হবে না)
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা' },
       { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ' },
@@ -117,21 +138,11 @@
       { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার' }
     ];
 
-    const PLACES_CENTER = {
-      lat: LOCKED_PLACES.reduce((s, p) => s + p.lat, 0) / LOCKED_PLACES.length,
-      lng: LOCKED_PLACES.reduce((s, p) => s + p.lng, 0) / LOCKED_PLACES.length
-    };
-
-    const POINT_1 = { ...PLACES_CENTER };
-    const POINT_2 = { lat: 23.40037751149259, lng: 90.95744546083051 };
-    const POINT_3 = { lat: 23.400076117160385, lng: 90.96412089960093 };
-    const VIA_POINTS = [];
-
+    // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
-    const CALLOUT_1_TITLE = 'কাদুটি এলাকা কেন্দ্র';
-    const CALLOUT_2_TITLE = 'কাদুটি মাঠ';
-    const CALLOUT_3_TITLE = 'কাদুট বাজার';
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
+    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
 
     const CONFIG = {
       firstPhaseSec: 10.0,
@@ -142,8 +153,8 @@
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      startZoomZ: 15.2,
-      midRiseZoomZ: 16.3,
+      startZoomZ: 14.5,             // শুরুতে আশেপাশের পিনগুলোসহ দৃশ্যমান জুম
+      midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
       tiltDeg: 45,
       maxTranslateZ: 210,
@@ -172,7 +183,6 @@
     const hudCanvas = document.getElementById('hudCanvas');
     const hudCtx = hudCanvas.getContext('2d');
 
-    // প্রতিটি লোকেশনের জন্য SVG পিন + ডান পাশের নাম DOM এলিমেন্ট তৈরি
     function createSvgPinElement(place) {
       const wrap = document.createElement('div');
       wrap.className = 'locked-pin-item';
@@ -184,21 +194,18 @@
       svg.setAttribute('height', String(CONFIG.pinHeightPx));
       svg.setAttribute('viewBox', '0 0 24 30');
 
-      // পিন বডি (টিপ (12, 30) কোঅর্ডিনেটে লকড থাকবে)
       const bodyPath = document.createElementNS(svgNS, 'path');
       bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 28.5 12 28.5C12 28.5 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
       bodyPath.setAttribute('fill', '#ffffff');
       bodyPath.setAttribute('stroke', '#475569');
       bodyPath.setAttribute('stroke-width', '1.8');
 
-      // স্লেট-ব্লু রিং
       const outerRing = document.createElementNS(svgNS, 'circle');
       outerRing.setAttribute('cx', '12');
       outerRing.setAttribute('cy', '11.5');
       outerRing.setAttribute('r', '5.8');
       outerRing.setAttribute('fill', '#6b8299');
 
-      // ভেতরের সাদা বৃত্ত
       const innerDot = document.createElementNS(svgNS, 'circle');
       innerDot.setAttribute('cx', '12');
       innerDot.setAttribute('cy', '11.5');
@@ -317,7 +324,8 @@
       return out;
     }
 
-    const controlPoints = [POINT_1, POINT_2, ...VIA_POINTS, POINT_3];
+    // ট্রিম লাইন কেবল POINT_1 (চান্দিনা উপজেলা বর্ডার লাইন) থেকে POINT_2 (কাদুটি বাজার ব্রীজ) পর্যন্ত
+    const controlPoints = [POINT_1, ...VIA_POINTS, POINT_2];
     const canalBendPath = buildSmoothBendPath(controlPoints, 16);
 
     let totalCanalMeters = 0;
@@ -513,10 +521,10 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // প্রতিটি কোঅর্ডিনেট বরাবর SVG পিন ও ডান পাশে (0.15in = 14.4px দূরে) নাম আপডেট ও জুম অনুযায়ী স্কেল
+    // লকড SVG পিন ও ডান পাশে নাম (জুম বাড়ার সাথে সাথে ছোট থেকে বড় হয়)
     function updateLockedSvgPins() {
-      const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 2.5));
-      const pinScale = 0.75 + zoomProgress * 0.85;
+      const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
+      const pinScale = 0.72 + zoomProgress * 0.88;
 
       for (let i = 0; i < LOCKED_PLACES.length; i++) {
         const place = LOCKED_PLACES[i];
@@ -529,7 +537,6 @@
         }
 
         el.style.display = 'flex';
-        // SVG ভিউবক্সের নিচের টিপ (x = pinWidthPx / 2, y = pinHeightPx) কোঅর্ডিনেটে লকড
         const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
         const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
         el.style.transform = `translate(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px) scale(${pinScale.toFixed(3)})`;
@@ -717,9 +724,7 @@
     let topBanner2Reveal = 0;
     let callout1Reveal = 0;
     let callout2Reveal = 0;
-    let callout3Reveal = 0;
     let secondWaveAlpha = 0;
-    let thirdWaveAlpha = 0;
 
     function applyCamera3DTransform() {
       mapWorld.style.transform =
@@ -731,6 +736,7 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
+      // শুধুমাত্র POINT_1 থেকে POINT_2 পর্যন্ত খালের ট্রিম লাইন
       if (canalBendPath.length > 1 && trimRatio > 0) {
         const scr = canalBendPath.map((p) => toCanvas(p.lat, p.lng));
         let totalPx = 0;
@@ -799,17 +805,14 @@
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
       const totalKm = totalCanalMeters / 1000;
 
+      // শুধুমাত্র POINT_1 ও POINT_2-এ ৩-কালার ওয়েভ ও কলআউট
       drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
       if (secondWaveAlpha > 0) {
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
-      if (thirdWaveAlpha > 0) {
-        drawThreeColorWaveHUD(POINT_3, currentElapsedSec, thirdWaveAlpha);
-      }
 
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
-      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm * 0.5, callout2Reveal);
-      drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
+      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
 
     let elapsed = 0, lastTs = null;
@@ -823,9 +826,7 @@
       topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
-      callout3Reveal = 0;
       secondWaveAlpha = 0;
-      thirdWaveAlpha = 0;
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
@@ -852,14 +853,6 @@
 
       topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 2.0) : 0;
 
-      if (elapsed >= 10.0 && elapsed < 18.5) {
-        secondWaveAlpha = Math.min(1, (elapsed - 10.0) / 0.6);
-      } else {
-        secondWaveAlpha = 0;
-      }
-
-      thirdWaveAlpha = elapsed >= 18.5 ? Math.min(1, (elapsed - 18.5) / 0.6) : 0;
-
       if (elapsed <= CONFIG.firstPhaseSec) {
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
         const p1Ease = easeInOutCubic(p1Prog);
@@ -867,7 +860,7 @@
         trimRatio = p1Ease * 0.40;
         callout1Reveal = elapsed >= 8.2 ? Math.min(1, (elapsed - 8.2) / 1.8) : 0;
         callout2Reveal = 0;
-        callout3Reveal = 0;
+        secondWaveAlpha = 0;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat;
@@ -880,13 +873,12 @@
 
         trimRatio = 0.40 + 0.60 * p2Ease;
         callout1Reveal = 1;
-        callout2Reveal = elapsed >= 10.5 ? Math.min(1, (elapsed - 10.5) / 1.2) : 0;
-        callout3Reveal = elapsed >= 18.5 ? Math.min(1, (elapsed - 18.5) / 1.5) : 0;
+        secondWaveAlpha = Math.min(1, p2Prog * 2.5);
+        callout2Reveal = elapsed >= 18.0 ? Math.min(1, (elapsed - 18.0) / 2.0) : 0;
 
         if (autoCameraActive) {
-          const targetPt = elapsed < 18.5 ? POINT_2 : POINT_3;
-          cam.lat = POINT_1.lat + (targetPt.lat - POINT_1.lat) * p2Ease;
-          cam.lng = POINT_1.lng + (targetPt.lng - POINT_1.lng) * p2Ease;
+          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
+          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * p2Ease;
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
         }
       }
@@ -905,8 +897,8 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = POINT_3.lat;
-      cam.lng = POINT_3.lng;
+      cam.lat = POINT_2.lat;
+      cam.lng = POINT_2.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -921,12 +913,10 @@
       topBanner2Reveal = 1;
       callout1Reveal = 1;
       callout2Reveal = 1;
-      callout3Reveal = 1;
-      secondWaveAlpha = 0;
-      thirdWaveAlpha = 1;
+      secondWaveAlpha = 1;
       autoCameraActive = false;
-      cam.lat = POINT_3.lat;
-      cam.lng = POINT_3.lng;
+      cam.lat = POINT_2.lat;
+      cam.lng = POINT_2.lng;
       cam.zoom = CONFIG.finalTargetZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -937,4 +927,4 @@
     requestAnimationFrame(loop);
   </script>
 </body>
-</html
+</html>
