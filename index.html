@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Boxless Locked SVG Pins (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Boxless North-South Locked Pins (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,7 +33,7 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
-    /* কোঅর্ডিনেট বরাবর লকড SVG পিন ও ডান পাশের নাম লেয়ার (বক্স ছাড়া শুধু লেখা) */
+    /* উত্তর-দক্ষিণ বরাবর স্থির লকড SVG পিন ও ডান পাশের বক্সবিহীন নাম লেয়ার */
     #pinsLayer {
       position: fixed;
       left: 0; top: 0;
@@ -50,30 +50,27 @@
       will-change: transform;
       display: flex;
       align-items: center;
+      writing-mode: horizontal-tb;
     }
 
     .locked-pin-svg {
       display: block;
       flex-shrink: 0;
-      filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35));
     }
 
     .locked-pin-label {
-      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে, কোনো বক্স ছাড়া শুধু লেখা */
+      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে, কোনো বক্স বা ব্যাকগ্রাউন্ড ছাড়া শুধু লেখা */
       margin-left: 14.4px;
       font-size: 13px;
       font-weight: 800;
       color: #0f172a;
-      background: transparent;
-      border: none;
-      padding: 0;
+      background: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      outline: none !important;
+      padding: 0 !important;
       white-space: nowrap;
-      text-shadow:
-        -1.5px -1.5px 0 rgba(255, 255, 255, 0.95),
-         1.5px -1.5px 0 rgba(255, 255, 255, 0.95),
-        -1.5px  1.5px 0 rgba(255, 255, 255, 0.95),
-         1.5px  1.5px 0 rgba(255, 255, 255, 0.95),
-         0px    0px   4px rgba(255, 255, 255, 0.95);
+      user-select: none;
     }
 
     #hudCanvas {
@@ -134,12 +131,13 @@
     // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো (প্রয়োজনে এখানে যোগ করবেন)
     const VIA_POINTS = [];
 
-    // লকড লোকেশন পিন ও ডান পাশে নাম (ডানের পাইকেরকরতলা ও কাদুট বাজার আরও 10% ছোট = 0.90)
+    // লকড লোকেশন পিন ও ডান পাশে নাম:
+    // কাদুট বাজারের স্থলে 23.40066962207152, 90.96332214936794 এবং নাম 'কাদুট গ্রাম'
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
       { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ', sizeMultiplier: 1.00 },
       { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ', sizeMultiplier: 1.00 },
-      { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার', sizeMultiplier: 0.90 }
+      { lat: 23.40066962207152, lng: 90.96332214936794, name: 'কাদুট গ্রাম', sizeMultiplier: 0.90 }
     ];
 
     // শীর্ষ টাইটেলসমূহ ও কলআউট টাইটেলসমূহ
@@ -198,7 +196,7 @@
       svg.setAttribute('height', String(CONFIG.pinHeightPx));
       svg.setAttribute('viewBox', '0 0 24 30');
 
-      // পিনের নিচের মাথা ঠিক মাঝ বরাবর (x=12, y=30) কোঅর্ডিনেটে লকড থাকবে
+      // পিনের নিচের সুচালো মাথা ঠিক মাঝ বরাবর (x=12, y=30) কোঅর্ডিনেটে লকড থাকবে
       const bodyPath = document.createElementNS(svgNS, 'path');
       bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 30 12 30C12 30 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
       bodyPath.setAttribute('fill', '#ffffff');
@@ -525,7 +523,7 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // পিনের নিচের মাথা ঠিক কোঅর্ডিনেট বরাবর মাঝখানে লক; কাদুট বাজার ও পাইকেরকরতলা 10% ছোট
+    // উত্তর-দক্ষিণ স্ক্রিন-স্থির অক্ষে লকড পিন ও লেখা (কোনো রোটেশন ছাড়া স্থির থাকবে)
     function updateLockedSvgPins() {
       const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
       const basePinScale = 0.72 + zoomProgress * 0.88;
@@ -543,10 +541,11 @@
         const pinScale = basePinScale * (place.sizeMultiplier || 1.0);
 
         el.style.display = 'flex';
-        // SVG-এর নিচের মাথা ঠিক মাঝ বরাবর (pinWidthPx * 0.5) এবং তলায় (pinHeightPx) কোঅর্ডিনেটে লকড
+        // SVG-এর নিচের সুচালো মাথা ঠিক মাঝ বরাবর (pinWidthPx * 0.5) এবং তলায় (pinHeightPx) কোঅর্ডিনেটে লকড
+        // rotate(0deg) দিয়ে উত্তর-দক্ষিণ স্ক্রিন অক্ষ বরাবর সম্পূর্ণ স্থির রাখা হয়েছে
         const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
         const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
-        el.style.transform = `translate(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px) scale(${pinScale.toFixed(3)})`;
+        el.style.transform = `translate3d(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px, 0px) rotate(0deg) scale(${pinScale.toFixed(3)})`;
       }
     }
 
