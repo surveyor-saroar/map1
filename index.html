@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Exact Canal Trim & Boxless North-South Locked Pins (20s)</title>
+  <title>OpenStreetMap - Exact Canal Trim & Tight North-South Locked Pins (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,7 +33,7 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
-    /* উত্তর-দক্ষিণ বরাবর স্থির লকড SVG পিন ও ডান পাশের বক্সবিহীন নাম লেয়ার */
+    /* প্রথম থেকে শেষ অ্যানিমেশন পর্যন্ত উত্তর-দক্ষিণে সোজাসুজি লকড পিন ও পিনের কাছাকাছি নাম */
     #pinsLayer {
       position: fixed;
       left: 0; top: 0;
@@ -49,8 +49,10 @@
       transform-origin: 0px 0px;
       will-change: transform;
       display: flex;
+      flex-direction: row;
       align-items: center;
       writing-mode: horizontal-tb;
+      text-orientation: mixed;
     }
 
     .locked-pin-svg {
@@ -59,8 +61,8 @@
     }
 
     .locked-pin-label {
-      /* পিনের ডান প্রান্ত থেকে ঠিক 0.15 ইঞ্চি = 14.4px ডানে, কোনো বক্স বা ব্যাকগ্রাউন্ড ছাড়া শুধু লেখা */
-      margin-left: 14.4px;
+      /* পিনের ডান প্রান্তের একদম কাছাকাছি (4px), কোনো বক্স বা ব্যাকগ্রাউন্ড ছাড়া শুধু সোজাসুজি লেখা */
+      margin-left: 4px;
       font-size: 13px;
       font-weight: 800;
       color: #0f172a;
@@ -69,6 +71,7 @@
       box-shadow: none !important;
       outline: none !important;
       padding: 0 !important;
+      line-height: 1.1;
       white-space: nowrap;
       user-select: none;
     }
@@ -128,11 +131,9 @@
       lng: dms(90, 57, 51.90, 'E')
     };
 
-    // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো (প্রয়োজনে এখানে যোগ করবেন)
     const VIA_POINTS = [];
 
-    // লকড লোকেশন পিন ও ডান পাশে নাম:
-    // কাদুট বাজারের স্থলে 23.40066962207152, 90.96332214936794 এবং নাম 'কাদুট গ্রাম'
+    // লকড লোকেশন পিন ও পিনের কাছাকাছি নামসমূহ
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
       { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ', sizeMultiplier: 1.00 },
@@ -523,7 +524,7 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // উত্তর-দক্ষিণ স্ক্রিন-স্থির অক্ষে লকড পিন ও লেখা (কোনো রোটেশন ছাড়া স্থির থাকবে)
+    // প্রথম থেকে শেষ অ্যানিমেশন পর্যন্ত উত্তর-দক্ষিণে সোজাসুজি লকড পিন ও পিনের কাছাকাছি নাম
     function updateLockedSvgPins() {
       const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
       const basePinScale = 0.72 + zoomProgress * 0.88;
@@ -541,11 +542,11 @@
         const pinScale = basePinScale * (place.sizeMultiplier || 1.0);
 
         el.style.display = 'flex';
-        // SVG-এর নিচের সুচালো মাথা ঠিক মাঝ বরাবর (pinWidthPx * 0.5) এবং তলায় (pinHeightPx) কোঅর্ডিনেটে লকড
-        // rotate(0deg) দিয়ে উত্তর-দক্ষিণ স্ক্রিন অক্ষ বরাবর সম্পূর্ণ স্থির রাখা হয়েছে
+        // SVG-এর নিচের সুচালো মাথা ঠিক মাঝ বরাবর (pinWidthPx * 0.5) এবং তলায় (pinHeightPx) কোঅর্ডিনেটে লকড;
+        // কোনো রোটেশন ছাড়া উত্তর-দক্ষিণ/সোজাসুজি স্ক্রিন-লকড রাখা হয়েছে।
         const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
         const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
-        el.style.transform = `translate3d(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px, 0px) rotate(0deg) scale(${pinScale.toFixed(3)})`;
+        el.style.transform = `translate(${(s.x + tipOffsetX).toFixed(1)}px, ${(s.y + tipOffsetY).toFixed(1)}px) scale(${pinScale.toFixed(3)})`;
       }
     }
 
