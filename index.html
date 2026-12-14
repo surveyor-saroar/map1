@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 360° Rotation & 20s (10s + 10s) Target Animation</title>
+  <title>OpenStreetMap - 0° to 45° Rotation & 20s Target Animation</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -58,7 +58,7 @@
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">360° Rotation ও ২০ সেকেন্ড (১০s + ১০s) ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">0° → 45° Rotation ও ২০ সেকেন্ড (১০s + ১০s) ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -97,13 +97,13 @@
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      // জেড পজিশন, ৪৫° টিল্ট ও ৩৬০° রোটেশন সেটিংস
+      // জেড পজিশন, ৪৫° টিল্ট ও ০° থেকে ৪৫° রোটেশন সেটিংস
       startZoomZ: 10.0,
       midRiseZoomZ: 13.5,
       finalTargetZoomZ: 17.5,
       tiltDeg: 45,               // পুরো মুভমেন্টজুড়ে ৪৫ ডিগ্রি কাত হয়ে থাকবে
       maxTranslateZ: 210,
-      finalRotationDeg: -360     // শুরু থেকে অ্যানিমেশন শেষ হওয়া পর্যন্ত পুরো ৩৬০ ডিগ্রি রোটেশন
+      finalRotationDeg: -45      // ০° থেকে শুরু হয়ে ৪৫° রোটেশনে গিয়ে শেষ হবে
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -123,7 +123,6 @@
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      // ৩৬০° রোটেশন ও ৪৫° টিল্টে চারপাশ পুরোপুরি ঢেকে রাখতে ৩.৪x ওভারস্ক্যান
       const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.4);
       cw = overscanSize;
       ch = overscanSize;
@@ -508,7 +507,7 @@
       }
 
       if (autoCameraActive) {
-        // প্রথম থেকে অ্যানিমেশন শেষ হওয়া পর্যন্ত পুরো ৩৬০° রোটেশন (0° -> -360°)
+        // ০° থেকে শুরু হয়ে ৪৫° রোটেশনে গিয়ে শেষ হবে (0° -> -45°)
         cam.rotZ = CONFIG.finalRotationDeg * totalEase;
         cam.tiltX = CONFIG.tiltDeg;
         cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * totalEase);
@@ -517,7 +516,7 @@
       render();
 
       statusText.textContent =
-        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}° / -360°`;
+        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}° / -45°`;
 
       requestAnimationFrame(loop);
     }
