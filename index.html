@@ -94,10 +94,12 @@
       border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .btn:hover { background: rgba(168, 85, 247, 0.2); }
+    .btn.active { background: rgba(168, 85, 247, 0.42); border-color: #facc15; }
   </style>
 </head>
 <body>
   <div class="top-bar">
+    <button class="btn active" id="toggleNodesBtn">পয়েন্ট ও ভায়া: চালু</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
@@ -127,7 +129,7 @@
     const ROUTE_NODES = [
       {
         id: 'trim-0',
-        label: 'চান্দিনা উপজেলা বর্ডার লাইন',
+        label: 'পয়েন্ট 1 (ট্রিম-0)',
         type: 'point',
         lat: dms(23, 24, 4.89, 'N'),
         lng: dms(90, 58, 11.76, 'E'),
@@ -159,7 +161,7 @@
       },
       {
         id: 'trim-1',
-        label: 'কাদুটি বাজার ব্রীজ',
+        label: 'পয়েন্ট 2 (ট্রিম-1)',
         type: 'point',
         lat: dms(23, 23, 58.24, 'N'),
         lng: dms(90, 57, 51.90, 'E'),
@@ -250,7 +252,8 @@
       topOffsetPx: 144,
       yellowBoxHighlight: '#facc15',
       pinWidthPx: 18,
-      pinHeightPx: 23
+      pinHeightPx: 23,
+      showNodeMarkers: true
     };
 
     const MAIN_20S_DURATION = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec;
@@ -398,7 +401,7 @@
           const lng = 0.5 * (
             (2 * p1.lng) + (-p0.lng + p2.lng) * t +
             (2 * p0.lng - 5 * p1.lng + 4 * p2.lng - p3.lng) * t2 +
-            (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lng) * t3
+            (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lat) * t3
           );
           out.push({ lat, lng });
         }
@@ -840,6 +843,94 @@
       }
     }
 
+    // সব পয়েন্ট ও ভায়া কোঅর্ডিনেট লাইনের ওপর ও স্ক্রিনে লেবেলসহ দেখানোর ফাংশন (কারেকশনের সুবিধার্থে)
+    function drawRouteNodeMarkers() {
+      if (!CONFIG.showNodeMarkers) return;
+
+      // ১) geoCanvas-এ খালের লাইনের ওপর বিন্দু (Point: লাল বড় বৃত্ত, Via: নীল ছোট বৃত্ত)
+      geoCtx.save();
+      ROUTE_NODES.forEach((node) => {
+        const pt = toCanvas(node.lat, node.lng);
+        const isPoint = node.type === 'point';
+
+        geoCtx.beginPath();
+        if (isPoint) {
+          geoCtx.arc(pt.x, pt.y, 4.6, 0, Math.PI * 2);
+          geoCtx.fillStyle = '#ef4444';
+          geoCtx.fill();
+          geoCtx.lineWidth = 1.6;
+          geoCtx.strokeStyle = '#ffffff';
+          geoCtx.stroke();
+        } else {
+          geoCtx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+          geoCtx.fillStyle = '#2563eb';
+          geoCtx.fill();
+          geoCtx.lineWidth = 1.2;
+          geoCtx.strokeStyle = '#ffffff';
+          geoCtx.stroke();
+        }
+      });
+      geoCtx.restore();
+
+      // ২) hudCanvas-এ পরিষ্কার সোজা টেক্সট ও কোঅর্ডিনেট লেবেল (যাতে রোটেশনেও স্পষ্ট পড়া যায়)
+      hudCtx.save();
+      ROUTE_NODES.forEach((node, idx) => {
+        const s = projectLatLngToScreen(node.lat, node.lng);
+        if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) return;
+        if (s.x < -120 || s.x > vw + 120 || s.y < -120 || s.y > vh + 120) return;
+
+        const isPoint = node.type === 'point';
+        const offsetY = idx % 2 === 0 ? -12 : 16;
+
+        // বিন্দু থেকে লেবেল পর্যন্ত হালকা গাইড লাইন
+        hudCtx.strokeStyle = isPoint ? 'rgba(239, 68, 68, 0.75)' : 'rgba(37, 99, 235, 0.7)';
+        hudCtx.lineWidth = 1;
+        hudCtx.beginPath();
+        hudCtx.moveTo(s.x, s.y);
+        hudCtx.lineTo(s.x + 8, s.y + offsetY);
+        hudCtx.stroke();
+
+        // নোডের নাম + সংক্ষিপ্ত কোঅর্ডিনেট
+        const coordText = `${node.lat.toFixed(6)}, ${node.lng.toFixed(6)}`;
+        const titleLine = isPoint ? `● ${node.label}` : `○ ${node.label}`;
+
+        hudCtx.font = isPoint
+          ? '700 10.5px system-ui, -apple-system, sans-serif'
+          : '600 9.8px system-ui, -apple-system, sans-serif';
+        hudCtx.textAlign = 'left';
+        hudCtx.textBaseline = 'middle';
+        hudCtx.lineJoin = 'round';
+
+        const tx = s.x + 10;
+        const ty = s.y + offsetY;
+
+        const w1 = hudCtx.measureText(titleLine).width;
+        hudCtx.font = '500 8.8px monospace';
+        const w2 = hudCtx.measureText(coordText).width;
+        const boxW = Math.max(w1, w2) + 8;
+        const boxH = 22;
+
+        hudCtx.fillStyle = isPoint ? 'rgba(254, 242, 242, 0.88)' : 'rgba(239, 246, 255, 0.85)';
+        hudCtx.strokeStyle = isPoint ? 'rgba(220, 38, 38, 0.65)' : 'rgba(37, 99, 235, 0.55)';
+        hudCtx.lineWidth = 1;
+        hudCtx.beginPath();
+        hudCtx.roundRect(tx - 4, ty - 11, boxW, boxH, 4);
+        hudCtx.fill();
+        hudCtx.stroke();
+
+        hudCtx.font = isPoint
+          ? '700 10.5px system-ui, -apple-system, sans-serif'
+          : '600 9.8px system-ui, -apple-system, sans-serif';
+        hudCtx.fillStyle = isPoint ? '#991b1b' : '#1e40af';
+        hudCtx.fillText(titleLine, tx, ty - 4.5);
+
+        hudCtx.font = '500 8.8px monospace';
+        hudCtx.fillStyle = '#334155';
+        hudCtx.fillText(coordText, tx, ty + 5.5);
+      });
+      hudCtx.restore();
+    }
+
     function drawThreeColorWaveHUD(pt, timeSec, alpha = 1, isPausedAtPoint = false) {
       if (alpha <= 0.01) return;
       const s = projectLatLngToScreen(pt.lat, pt.lng);
@@ -1036,6 +1127,22 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
+      // সম্পূর্ণ খালের হালকা গাইড লাইন (যাতে সব পয়েন্ট ও ভায়া লাইনের ওপর দেখা যায়)
+      if (routeSchedule.fullPath.length > 1 && CONFIG.showNodeMarkers) {
+        const fullScr = routeSchedule.fullPath.map((p) => toCanvas(p.lat, p.lng));
+        geoCtx.save();
+        geoCtx.strokeStyle = 'rgba(0, 191, 165, 0.28)';
+        geoCtx.lineWidth = 1.5;
+        geoCtx.setLineDash([4, 4]);
+        geoCtx.beginPath();
+        geoCtx.moveTo(fullScr[0].x, fullScr[0].y);
+        for (let i = 1; i < fullScr.length; i++) {
+          geoCtx.lineTo(fullScr[i].x, fullScr[i].y);
+        }
+        geoCtx.stroke();
+        geoCtx.restore();
+      }
+
       if (drawnPathPts.length > 1) {
         const scr = drawnPathPts.map((p) => toCanvas(p.lat, p.lng));
 
@@ -1059,6 +1166,9 @@
       updateLockedSvgPins();
 
       hudCtx.clearRect(0, 0, vw, vh);
+
+      // প্রত্যেকটি পয়েন্ট ও ভায়া কোঅর্ডিনেট লাইনে শো করা হচ্ছে
+      drawRouteNodeMarkers();
 
       drawFastSweepTitle(
         hudCtx,
@@ -1204,6 +1314,13 @@
       render(elapsed);
       requestAnimationFrame(loop);
     }
+
+    const toggleNodesBtn = document.getElementById('toggleNodesBtn');
+    toggleNodesBtn.addEventListener('click', () => {
+      CONFIG.showNodeMarkers = !CONFIG.showNodeMarkers;
+      toggleNodesBtn.textContent = CONFIG.showNodeMarkers ? 'পয়েন্ট ও ভায়া: চালু' : 'পয়েন্ট ও ভায়া: বন্ধ';
+      toggleNodesBtn.classList.toggle('active', CONFIG.showNodeMarkers);
+    });
 
     document.getElementById('zoomInBtn').addEventListener('click', () => zoomAtPoint(0.7, vw / 2, vh / 2));
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
