@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Center-Locked Canal Trim & 50° Tilt (37s)</title>
+  <title>OpenStreetMap - Center-Locked Canal Trim, Return & Zoom 12</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -102,8 +102,8 @@
     <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">টার্গেট Z 17.5</button>
-    <button class="btn" id="replayBtn">আবার চালান (37s)</button>
+    <button class="btn" id="resetViewBtn">টার্গেট Z 12</button>
+    <button class="btn" id="replayBtn">আবার চালান</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
@@ -185,6 +185,8 @@
     const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
     const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
     const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
+    // শেষ পয়েন্টের পেছনের দুটি ভায়া কোঅর্ডিনেট (ভায়া ৫ -> ভায়া ৪)
+    const BACK_VIA_2_TARGET = { lat: ROUTE_NODES[5].lat, lng: ROUTE_NODES[5].lng };
 
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
@@ -202,10 +204,14 @@
       step1EndSec: 7.0,
       point2StaySec: 5.0,
       step2DurationSec: 15.0,
-      tailHoldSec: 10.0,
+      // প্রথম ট্রিম শেষ করার পর ৫ সেকেন্ড পানির প্রবাহ বন্ধ থাকবে
+      postTrimPauseSec: 5.0,
+      // পেছনের দুটি ভায়া কোঅর্ডিনেট দিকে প্রত্যার্পণ ও নতুন পানির প্রবাহের সময়
+      returnBackDurationSec: 8.0,
+      // শেষ হোল্ড
+      tailHoldSec: 4.0,
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      // নিচে সলিড সাদা ট্রিম লাইন + উপরে নীল কালারের পানির প্রবাহ/ঢেউ
       canalWhiteWidth: 8.5,
       canalWhiteColor: '#ffffff',
       canalBlueFlowColor: '#1d4ed8',
@@ -216,11 +222,11 @@
       startZoomZ: 14.5,
       midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
-      // ম্যাপের টিল/কাত 50 ডিগ্রী
+      // শেষ ধাপ শেষে প্রত্যার্পণের সময় জুম ১২-তে নামবে
+      endReturnZoomZ: 12.0,
       tiltDeg: 50,
       maxTranslateZ: 140,
       finalRotationDeg: -45,
-      // শেষ পজিশনে এসে 25 ডিগ্রী ঘুরে আবার পজিশনে ফিরে আসা
       endSpotSwingDeg: 25,
       perspectivePx: 1400,
       steadyScale: 1.55,
@@ -235,9 +241,11 @@
       showNodeMarkers: false
     };
 
-    const STEP2_START_SEC = CONFIG.step1EndSec + CONFIG.point2StaySec; // 12.0s
-    const STEP2_END_SEC = STEP2_START_SEC + CONFIG.step2DurationSec;  // 27.0s
-    const TOTAL_DURATION_SEC = STEP2_END_SEC + CONFIG.tailHoldSec;    // 37.0s
+    const STEP2_START_SEC = CONFIG.step1EndSec + CONFIG.point2StaySec;           // 12.0s
+    const STEP2_END_SEC = STEP2_START_SEC + CONFIG.step2DurationSec;            // 27.0s
+    const RETURN_START_SEC = STEP2_END_SEC + CONFIG.postTrimPauseSec;           // 32.0s (৫ সেকেন্ড পানির প্রবাহ বন্ধ)
+    const RETURN_END_SEC = RETURN_START_SEC + CONFIG.returnBackDurationSec;     // 40.0s (পেছনের দুটি ভায়া কোঅর্ডিনেট পর্যন্ত প্রত্যার্পণ)
+    const TOTAL_DURATION_SEC = RETURN_END_SEC + CONFIG.tailHoldSec;             // 44.0s
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -442,6 +450,14 @@
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
 
+    // পেছনের দুটি ভায়া কোঅর্ডিনেট দিকে প্রত্যার্পণের পথ: পয়েন্ট 3 -> ভায়া 5 -> ভায়া 4
+    const returnBackControlNodes = [
+      ROUTE_NODES[7], // point-3
+      ROUTE_NODES[6], // via-5 (পেছনের ১ম ভায়া কোঅর্ডিনেট)
+      ROUTE_NODES[5]  // via-4 (পেছনের ২য় ভায়া কোঅর্ডিনেট)
+    ];
+    const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath(returnBackControlNodes, 18));
+
     const FULL_CANAL_PATH = [
       ...step1Metrics.pts,
       ...step2Metrics.pts.slice(1)
@@ -451,7 +467,16 @@
     const step2Meters = step2Metrics.totalMeters;
     const totalCanalMeters = step1Meters + step2Meters;
 
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
     function evaluateCanalTrimAt(elapsedSec) {
+      // ধাপ ১: পয়েন্ট ১ থেকে পয়েন্ট ২ পর্যন্ত ট্রিম (0s -> 7s)
       if (elapsedSec <= CONFIG.step1EndSec) {
         const r1 = CONFIG.step1EndSec > 0 ? elapsedSec / CONFIG.step1EndSec : 1;
         const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
@@ -460,22 +485,26 @@
           currentPt: sampled1.headPt,
           traveledMeters: sampled1.meters,
           isStayingAtP2: false,
-          reachedPoint2: r1 >= 0.999,
-          reachedPoint3: false
+          waterFlowActive: true,
+          returnFlowPts: [],
+          isReturningBack: false
         };
       }
 
+      // পয়েন্ট ২-এ বিরতি (7s -> 12s)
       if (elapsedSec <= STEP2_START_SEC) {
         return {
           drawnPts: step1Metrics.pts.slice(),
           currentPt: POINT_2,
           traveledMeters: step1Meters,
           isStayingAtP2: true,
-          reachedPoint2: true,
-          reachedPoint3: false
+          waterFlowActive: true,
+          returnFlowPts: [],
+          isReturningBack: false
         };
       }
 
+      // ধাপ ২: পয়েন্ট ২ থেকে পয়েন্ট ৩ পর্যন্ত ট্রিম (12s -> 27s)
       if (elapsedSec <= STEP2_END_SEC) {
         const moveElapsed = elapsedSec - STEP2_START_SEC;
         const r2 = CONFIG.step2DurationSec > 0 ? moveElapsed / CONFIG.step2DurationSec : 1;
@@ -490,27 +519,52 @@
           currentPt: sampled2.headPt,
           traveledMeters: step1Meters + sampled2.meters,
           isStayingAtP2: false,
-          reachedPoint2: true,
-          reachedPoint3: r2 >= 0.999
+          waterFlowActive: true,
+          returnFlowPts: [],
+          isReturningBack: false
         };
       }
 
+      // ধাপ ৩: প্রথম ট্রিম শেষ করার পর ৫ সেকেন্ড পানির প্রবাহ বন্ধ থাকবে (27s -> 32s)
+      if (elapsedSec <= RETURN_START_SEC) {
+        return {
+          drawnPts: FULL_CANAL_PATH,
+          currentPt: POINT_3,
+          traveledMeters: totalCanalMeters,
+          isStayingAtP2: false,
+          waterFlowActive: false, // ৫ সেকেন্ড পানির প্রবাহ সম্পূর্ণ বন্ধ
+          returnFlowPts: [],
+          isReturningBack: false
+        };
+      }
+
+      // ধাপ ৪: ৫ সেকেন্ড পর আবার প্রত্যার্পণ হবে পেছনের দুটি ভায়া কোঅর্ডিনেটের দিকে এবং নতুন করে পানির প্রবাহ শুরু হয়ে দুটি কোঅর্ডিনেট পর্যন্ত গিয়ে থামবে (32s -> 40s)
+      if (elapsedSec <= RETURN_END_SEC) {
+        const retElapsed = elapsedSec - RETURN_START_SEC;
+        const rBack = CONFIG.returnBackDurationSec > 0 ? easeInOutCubic(retElapsed / CONFIG.returnBackDurationSec) : 1;
+        const sampledBack = sampleSegmentAtRatio(returnBackMetrics, rBack);
+
+        return {
+          drawnPts: FULL_CANAL_PATH,
+          currentPt: sampledBack.headPt,
+          traveledMeters: totalCanalMeters,
+          isStayingAtP2: false,
+          waterFlowActive: false, // মূল লাইনের পুরনো প্রবাহ বন্ধ, নতুন প্রত্যার্পণ প্রবাহ চালু
+          returnFlowPts: sampledBack.subPts,
+          isReturningBack: true
+        };
+      }
+
+      // ধাপ ৫: দুটি কোঅর্ডিনেট পর্যন্ত গিয়ে থেমে যাওয়া (40s -> 44s)
       return {
         drawnPts: FULL_CANAL_PATH,
-        currentPt: POINT_3,
+        currentPt: BACK_VIA_2_TARGET,
         traveledMeters: totalCanalMeters,
         isStayingAtP2: false,
-        reachedPoint2: true,
-        reachedPoint3: true
+        waterFlowActive: false,
+        returnFlowPts: returnBackMetrics.pts.slice(),
+        isReturningBack: false
       };
-    }
-
-    function easeInOutCubic(t) {
-      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    function easeOutQuart(t) {
-      return 1 - Math.pow(1 - t, 4);
     }
 
     const cam = {
@@ -736,7 +790,7 @@
 
     function updateLockedSvgPins() {
       const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
-      const basePinScale = 0.72 + zoomProgress * 0.88;
+      const basePinScale = Math.max(0.55, 0.72 + zoomProgress * 0.88);
 
       for (let i = 0; i < LOCKED_PLACES.length; i++) {
         const place = LOCKED_PLACES[i];
@@ -841,52 +895,92 @@
       hudCtx.restore();
     }
 
-    // নিচে সলিড সাদা ট্রিম লাইন + উপরে নীল কালারের পানির প্রবাহ/ঢেউ
-    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec) {
-      if (pts.length < 2) return;
-      const scr = pts.map((p) => toCanvas(p.lat, p.lng));
+    // নিচে সলিড সাদা ট্রিম লাইন + উপরে নীল কালারের পানির প্রবাহ/ঢেউ + পেছনের দুটি ভায়া কোঅর্ডিনেট পর্যন্ত নতুন পানির প্রবাহ
+    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, returnFlowPts, isReturningBack) {
+      if (pts.length >= 2) {
+        const scr = pts.map((p) => toCanvas(p.lat, p.lng));
 
-      const tracePath = () => {
-        geoCtx.beginPath();
-        geoCtx.moveTo(scr[0].x, scr[0].y);
-        for (let i = 1; i < scr.length; i++) {
-          geoCtx.lineTo(scr[i].x, scr[i].y);
+        const tracePath = () => {
+          geoCtx.beginPath();
+          geoCtx.moveTo(scr[0].x, scr[0].y);
+          for (let i = 1; i < scr.length; i++) {
+            geoCtx.lineTo(scr[i].x, scr[i].y);
+          }
+        };
+
+        // ১. নিচের স্তর: সম্পূর্ণ সলিড সাদা ট্রিম লাইন (সর্বদা দৃশ্যমান)
+        geoCtx.save();
+        geoCtx.setLineDash([]);
+        geoCtx.strokeStyle = CONFIG.canalWhiteColor;
+        geoCtx.lineWidth = CONFIG.canalWhiteWidth;
+        geoCtx.lineCap = 'round';
+        geoCtx.lineJoin = 'round';
+        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+        geoCtx.shadowBlur = 4;
+        tracePath();
+        geoCtx.stroke();
+        geoCtx.restore();
+
+        // ২. প্রথম ট্রিম চলাকালীন পানির প্রবাহ (প্রথম ট্রিম শেষ হওয়ার পর ৫ সেকেন্ড ও প্রত্যার্পণের সময় এটি বন্ধ থাকবে)
+        if (waterFlowActive) {
+          geoCtx.save();
+          geoCtx.setLineDash([]);
+          geoCtx.strokeStyle = CONFIG.canalBlueFlowColor;
+          geoCtx.lineWidth = CONFIG.canalBlueFlowWidth;
+          geoCtx.lineCap = 'round';
+          geoCtx.lineJoin = 'round';
+          geoCtx.globalAlpha = 0.85;
+          tracePath();
+          geoCtx.stroke();
+          geoCtx.restore();
+
+          geoCtx.save();
+          geoCtx.strokeStyle = CONFIG.canalBlueWaveColor;
+          geoCtx.lineWidth = 2.4;
+          geoCtx.lineCap = 'round';
+          geoCtx.lineJoin = 'round';
+          geoCtx.setLineDash([14, 10]);
+          geoCtx.lineDashOffset = -(timeSec * 48);
+          tracePath();
+          geoCtx.stroke();
+          geoCtx.restore();
         }
-      };
+      }
 
-      geoCtx.save();
-      geoCtx.setLineDash([]);
-      geoCtx.strokeStyle = CONFIG.canalWhiteColor;
-      geoCtx.lineWidth = CONFIG.canalWhiteWidth;
-      geoCtx.lineCap = 'round';
-      geoCtx.lineJoin = 'round';
-      geoCtx.shadowColor = 'rgba(15, 23, 42, 0.45)';
-      geoCtx.shadowBlur = 4;
-      tracePath();
-      geoCtx.stroke();
-      geoCtx.restore();
+      // ৩. ৫ সেকেন্ড বিরতির পর পেছনের দুটি ভায়া কোঅর্ডিনেট পর্যন্ত নতুন পানির প্রবাহ
+      if (returnFlowPts && returnFlowPts.length >= 2) {
+        const retScr = returnFlowPts.map((p) => toCanvas(p.lat, p.lng));
+        const traceReturnPath = () => {
+          geoCtx.beginPath();
+          geoCtx.moveTo(retScr[0].x, retScr[0].y);
+          for (let i = 1; i < retScr.length; i++) {
+            geoCtx.lineTo(retScr[i].x, retScr[i].y);
+          }
+        };
 
-      geoCtx.save();
-      geoCtx.setLineDash([]);
-      geoCtx.strokeStyle = CONFIG.canalBlueFlowColor;
-      geoCtx.lineWidth = CONFIG.canalBlueFlowWidth;
-      geoCtx.lineCap = 'round';
-      geoCtx.lineJoin = 'round';
-      geoCtx.globalAlpha = 0.85;
-      tracePath();
-      geoCtx.stroke();
-      geoCtx.restore();
+        geoCtx.save();
+        geoCtx.setLineDash([]);
+        geoCtx.strokeStyle = '#0284c7';
+        geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 0.6;
+        geoCtx.lineCap = 'round';
+        geoCtx.lineJoin = 'round';
+        geoCtx.globalAlpha = 0.92;
+        traceReturnPath();
+        geoCtx.stroke();
+        geoCtx.restore();
 
-      geoCtx.save();
-      geoCtx.strokeStyle = CONFIG.canalBlueWaveColor;
-      geoCtx.lineWidth = 2.4;
-      geoCtx.lineCap = 'round';
-      geoCtx.lineJoin = 'round';
-      geoCtx.setLineDash([14, 10]);
-      geoCtx.lineDashOffset = -(timeSec * 48);
-      tracePath();
-      geoCtx.stroke();
-      geoCtx.restore();
+        // প্রত্যার্পণ চলাকালীন প্রবাহমান ঢেউ চলবে; দুটি কোঅর্ডিনেট পর্যন্ত পৌঁছালে স্থির হয়ে থামবে
+        geoCtx.save();
+        geoCtx.strokeStyle = '#bae6fd';
+        geoCtx.lineWidth = 2.5;
+        geoCtx.lineCap = 'round';
+        geoCtx.lineJoin = 'round';
+        geoCtx.setLineDash([12, 9]);
+        geoCtx.lineDashOffset = isReturningBack ? -(timeSec * 52) : 0;
+        traceReturnPath();
+        geoCtx.stroke();
+        geoCtx.restore();
+      }
     }
 
     function drawLockedPointWaveHUD(pt, timeSec, alpha = 1, isHighlighted = false) {
@@ -1071,6 +1165,9 @@
     let drawnPathPts = [];
     let currentHeadPt = POINT_1;
     let isStayingAtPoint2 = false;
+    let waterFlowActive = true;
+    let returnFlowPts = [];
+    let isReturningBack = false;
     let currentTraveledMeters = 0;
     let topBanner1Reveal = 0;
     let topBanner1Fade = 1;
@@ -1090,7 +1187,13 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec);
+      drawCanalWithSolidWhiteAndBlueFlow(
+        drawnPathPts,
+        currentElapsedSec,
+        waterFlowActive,
+        returnFlowPts,
+        isReturningBack
+      );
 
       updateLockedSvgPins();
 
@@ -1132,11 +1235,11 @@
       }
 
       if (point3WaveAlpha > 0) {
-        drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, true);
+        drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, false);
       }
 
-      if (currentHeadPt && !isStayingAtPoint2 && currentElapsedSec < STEP2_END_SEC) {
-        drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, false);
+      if (currentHeadPt && !isStayingAtPoint2 && currentElapsedSec < RETURN_END_SEC) {
+        drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, isReturningBack);
       }
 
       drawPureLineCallout(POINT_2, CALLOUT_1_TITLE, step1Km, callout1Reveal);
@@ -1152,6 +1255,9 @@
       drawnPathPts = [];
       currentHeadPt = POINT_1;
       isStayingAtPoint2 = false;
+      waterFlowActive = true;
+      returnFlowPts = [];
+      isReturningBack = false;
       currentTraveledMeters = 0;
       topBanner1Reveal = 0;
       topBanner1Fade = 1;
@@ -1181,6 +1287,9 @@
       drawnPathPts = trimState.drawnPts;
       currentHeadPt = trimState.currentPt;
       isStayingAtPoint2 = trimState.isStayingAtP2;
+      waterFlowActive = trimState.waterFlowActive;
+      returnFlowPts = trimState.returnFlowPts;
+      isReturningBack = trimState.isReturningBack;
       currentTraveledMeters = trimState.traveledMeters;
 
       const mainMoveProg = Math.min(1, elapsed / STEP2_END_SEC);
@@ -1211,7 +1320,7 @@
       }
 
       if (autoCameraActive) {
-        // ক্যামেরা ট্রিম মোভমেন্টের বর্তমান অগ্রভাগকে (currentHeadPt) সর্বদা স্ক্রিনের সেন্টারে লক করে ফলো করবে
+        // ক্যামেরা ট্রিম ও প্রত্যার্পণ মোভমেন্টের বর্তমান অগ্রভাগকে (currentHeadPt) সর্বদা স্ক্রিনের সেন্টারে লক করে ফলো করবে
         cam.lat = currentHeadPt.lat;
         cam.lng = currentHeadPt.lng;
 
@@ -1224,20 +1333,28 @@
           const p2Prog = (elapsed - STEP2_START_SEC) / CONFIG.step2DurationSec;
           const p2Ease = easeInOutCubic(p2Prog);
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
-        } else {
+        } else if (elapsed <= RETURN_START_SEC) {
+          // ৫ সেকেন্ড পানির প্রবাহ বন্ধ থাকাকালীন ১৭.৫ জুম ধরে রাখবে
           cam.zoom = CONFIG.finalTargetZoomZ;
+        } else if (elapsed <= RETURN_END_SEC) {
+          // ৫ সেকেন্ড পর পেছনের দুটি ভায়া কোঅর্ডিনেট দিকে প্রত্যার্পণের সময় জুম ১৭.৫ থেকে ১২-তে নামবে
+          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+          const retEase = easeInOutCubic(retProg);
+          cam.zoom = CONFIG.finalTargetZoomZ + (CONFIG.endReturnZoomZ - CONFIG.finalTargetZoomZ) * retEase;
+        } else {
+          cam.zoom = CONFIG.endReturnZoomZ;
         }
 
         cam.posZ = elapsed <= STEP2_END_SEC
           ? CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase)
           : 0;
 
-        // মূল রোটেশন (0s -> 27s) এবং শেষ পজিশনে (27s -> 37s) 25 ডিগ্রী ঘুরে আবার পজিশনে ফিরে আসা
+        // মূল রোটেশন (0s -> 27s) এবং প্রত্যার্পণ পর্বে (32s -> 40s) 25 ডিগ্রী ঘুরে আবার পজিশনে ফিরে আসা
         const baseRotZ = CONFIG.finalRotationDeg * mainMoveEase;
         let endSwingRotZ = 0;
-        if (elapsed > STEP2_END_SEC) {
-          const tailProg = Math.min(1, (elapsed - STEP2_END_SEC) / CONFIG.tailHoldSec);
-          const returnWave = Math.sin(Math.PI * easeInOutCubic(tailProg));
+        if (elapsed > RETURN_START_SEC && elapsed <= RETURN_END_SEC) {
+          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+          const returnWave = Math.sin(Math.PI * easeInOutCubic(retProg));
           endSwingRotZ = CONFIG.endSpotSwingDeg * returnWave;
         }
         cam.rotZ = baseRotZ + endSwingRotZ;
@@ -1259,9 +1376,9 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = POINT_3.lat;
-      cam.lng = POINT_3.lng;
-      cam.zoom = CONFIG.finalTargetZoomZ;
+      cam.lat = BACK_VIA_2_TARGET.lat;
+      cam.lng = BACK_VIA_2_TARGET.lng;
+      cam.zoom = CONFIG.endReturnZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
@@ -1270,8 +1387,11 @@
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
       drawnPathPts = FULL_CANAL_PATH;
-      currentHeadPt = POINT_3;
+      currentHeadPt = BACK_VIA_2_TARGET;
       isStayingAtPoint2 = false;
+      waterFlowActive = false;
+      returnFlowPts = returnBackMetrics.pts.slice();
+      isReturningBack = false;
       currentTraveledMeters = totalCanalMeters;
       topBanner1Reveal = 1;
       topBanner1Fade = 0;
@@ -1281,9 +1401,9 @@
       point2WaveAlpha = 1;
       point3WaveAlpha = 1;
       autoCameraActive = false;
-      cam.lat = POINT_3.lat;
-      cam.lng = POINT_3.lng;
-      cam.zoom = CONFIG.finalTargetZoomZ;
+      cam.lat = BACK_VIA_2_TARGET.lat;
+      cam.lng = BACK_VIA_2_TARGET.lng;
+      cam.zoom = CONFIG.endReturnZoomZ;
       cam.rotZ = CONFIG.finalRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = 0;
