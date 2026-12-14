@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Smooth Sweep Titles & Target Wave Continuity (20s)</title>
+  <title>OpenStreetMap - Locked Location Pins & Labels (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -91,6 +91,14 @@
       lng: dms(90, 57, 51.90, 'E')
     };
 
+    // লকড লোকেশন পিন ও ডান পাশে নামসমূহ
+    const LOCKED_PLACES = [
+      { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা' },
+      { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ' },
+      { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ' },
+      { lat: 23.400076117160385, lng: 90.96412089960093, name: 'কাদুট বাজার' }
+    ];
+
     // খালের মাঝখানের অতিরিক্ত বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
@@ -120,10 +128,11 @@
       steadyScale: 1.65,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
       lilacLeaderColor: '#a855f7',
-      topTitleFontSizePx: 20,        // শীর্ষ টাইটেল ২০ পিক্সেল
-      calloutTitleFontSizePx: 13,    // কলআউট টাইটেল ১৩ পিক্সেল
-      topOffsetPx: 144,              // 1.5 ইঞ্চি = 144px
-      yellowBoxHighlight: '#facc15'  // শেষ শব্দের পুরো অংশজুড়ে হলুদ বক্স হাইলাইট
+      topTitleFontSizePx: 20,
+      calloutTitleFontSizePx: 13,
+      topOffsetPx: 144,
+      yellowBoxHighlight: '#facc15',
+      pinRingColor: '#6b8299'
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -245,7 +254,6 @@
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
 
-    // আরও স্মুথ সুইপের জন্য কোয়ার্টিক ইজ-আউট
     function easeOutQuart(t) {
       return 1 - Math.pow(1 - t, 4);
     }
@@ -430,6 +438,61 @@
       drawTileLayerAtZoom(targetZ);
     }
 
+    // পাঠানো লোকেশন আইকনের আদলে ছোট পিন আইকন ও ডান পাশে নাম লক করে আঁকা
+    function drawLockedLocationPinWithLabel(place) {
+      const s = projectLatLngToScreen(place.lat, place.lng);
+      if (s.x < -80 || s.x > vw + 180 || s.y < -80 || s.y > vh + 80) return;
+
+      hudCtx.save();
+      hudCtx.translate(s.x, s.y);
+
+      // ছোট পিন জ্যামিতি (টিপ ঠিক কোঅর্ডিনেট (0,0)-এ লকড)
+      const rOuter = 8.5;
+      const cy = -13;
+      const tipY = 0;
+
+      // ড্রপ শ্যাডো ও সাদা পিন বডি
+      hudCtx.save();
+      hudCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+      hudCtx.shadowBlur = 4;
+      hudCtx.shadowOffsetY = 2;
+
+      hudCtx.fillStyle = '#ffffff';
+      hudCtx.beginPath();
+      hudCtx.arc(0, cy, rOuter, Math.PI * 0.82, Math.PI * 2.18, false);
+      hudCtx.lineTo(0, tipY);
+      hudCtx.closePath();
+      hudCtx.fill();
+      hudCtx.restore();
+
+      // স্লেট-ব্লু রিং
+      hudCtx.fillStyle = CONFIG.pinRingColor;
+      hudCtx.beginPath();
+      hudCtx.arc(0, cy, rOuter * 0.68, 0, Math.PI * 2);
+      hudCtx.fill();
+
+      // ভেতরের সাদা বৃত্ত
+      hudCtx.fillStyle = '#ffffff';
+      hudCtx.beginPath();
+      hudCtx.arc(0, cy, rOuter * 0.28, 0, Math.PI * 2);
+      hudCtx.fill();
+
+      // পিনের ডান পাশে স্থানের নাম
+      const labelX = rOuter + 6;
+      const labelY = cy + 1;
+      hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      hudCtx.textAlign = 'left';
+      hudCtx.textBaseline = 'middle';
+      hudCtx.lineJoin = 'round';
+      hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      hudCtx.lineWidth = 3.4;
+      hudCtx.strokeText(place.name, labelX, labelY);
+      hudCtx.fillStyle = '#0f172a';
+      hudCtx.fillText(place.name, labelX, labelY);
+
+      hudCtx.restore();
+    }
+
     function drawThreeColorWaveHUD(pt, timeSec, alpha = 1) {
       if (alpha <= 0.01) return;
       const s = projectLatLngToScreen(pt.lat, pt.lng);
@@ -463,9 +526,6 @@
       hudCtx.restore();
     }
 
-    /**
-     * স্মুথ শব্দ-সুইপ অ্যানিমেশন + শেষ শব্দে হলুদ বক্স হাইলাইট সুইপ (শুধু শীর্ষ টাইটেলের জন্য)।
-     */
     function drawWordSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
       if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
@@ -546,7 +606,6 @@
       ctx.restore();
     }
 
-    // পিওর লাইন-টাইপ কলআউট (কোনো হলুদ হাইলাইট নেই, ওপরে টাইটেল ও নিচে কিলোমিটার)
     function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -668,7 +727,10 @@
 
       hudCtx.clearRect(0, 0, vw, vh);
 
-      // ১ম টাইটেল: 2.0s-এ শুরু, 2.2s সুইপ (4.2s-এ শেষ), 2.0s স্থায়ী থেকে 6.2s-6.8s ফেড আউট
+      // লকড লোকেশন আইকন ও ডান পাশে নামসমূহ
+      LOCKED_PLACES.forEach((place) => drawLockedLocationPinWithLabel(place));
+
+      // ১ম ও ২য় শীর্ষ টাইটেল
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_1,
@@ -681,7 +743,6 @@
         topBanner1Fade
       );
 
-      // ২য় টাইটেল: ফেড আউটের (6.8s) পর 2.0s বিরতি নিয়ে 8.8s থেকে একই অবস্থানে শুরু
       drawWordSweepTitle(
         hudCtx,
         TOP_TITLE_2,
@@ -697,7 +758,6 @@
       const currentKm = (totalCanalMeters * Math.max(0, Math.min(1, trimRatio))) / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      // ১ম, ২য় ও ৩য় টার্গেটের ওয়েভ
       drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
       if (secondWaveAlpha > 0) {
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
@@ -742,7 +802,6 @@
       elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      // ১ম টাইটেল: 2.0s-এ শুরু -> 4.2s-এ শেষ -> 6.2s পর্যন্ত 2s স্থায়ী -> 6.2s-6.8s ফেড আউট
       topBanner1Reveal = elapsed >= 2.0 ? Math.min(1, (elapsed - 2.0) / 2.2) : 0;
       if (elapsed <= 6.2) {
         topBanner1Fade = 1;
@@ -750,17 +809,14 @@
         topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
       }
 
-      // ১ম টাইটেল ফেড আউট (6.8s) হওয়ার 2.0s পর অর্থাৎ 8.8s থেকে ২য় টাইটেল শুরু
       topBanner2Reveal = elapsed >= 8.8 ? Math.min(1, (elapsed - 8.8) / 2.0) : 0;
 
-      // ২য় টার্গেটের ওয়েভ 10.0s থেকে শুরু হয়ে ৩য় টার্গেটে যাওয়ার আগ পর্যন্ত (18.5s) চলমান থাকবে
       if (elapsed >= 10.0 && elapsed < 18.5) {
         secondWaveAlpha = Math.min(1, (elapsed - 10.0) / 0.6);
       } else {
         secondWaveAlpha = 0;
       }
 
-      // ৩য় টার্গেটে পৌঁছানোর সময় (18.5s) ৩য় ওয়েভ শুরু
       thirdWaveAlpha = elapsed >= 18.5 ? Math.min(1, (elapsed - 18.5) / 0.6) : 0;
 
       if (elapsed <= CONFIG.firstPhaseSec) {
