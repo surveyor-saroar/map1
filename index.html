@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 0° to 45° Rotation & 20s Target Animation</title>
+  <title>OpenStreetMap - Callouts & 3-Color Waves (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -55,10 +55,10 @@
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট কোঅর্ডিনেট Z 17.5</button>
     <button class="btn" id="replayBtn">আবার চালান (20s)</button>
-    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
+    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন ও কলআউট</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">0° → 45° Rotation ও ২০ সেকেন্ড (১০s + ১০s) ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">কলআউট ও ৩-কালার ওয়েভ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -74,7 +74,7 @@
       return val;
     }
 
-    // প্রথম কোঅর্ডিনেট ও টার্গেট কোঅর্ডিনেট
+    // প্রথম কোঅর্ডিনেট ও দ্বিতীয় টার্গেট কোঅর্ডিনেট
     const POINT_1 = {
       lat: dms(23, 24, 4.89, 'N'),
       lng: dms(90, 58, 11.76, 'E')
@@ -88,22 +88,26 @@
     // খালের মাঝখানের বাঁকের কোঅর্ডিনেটগুলো এখানে ক্রমানুসারে যোগ করুন
     const VIA_POINTS = [];
 
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডাল লাইন';
+    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
+
     const CONFIG = {
-      firstPhaseSec: 10.0,       // প্রথম কোঅর্ডিনেটে ১০ সেকেন্ড
-      secondPhaseSec: 10.0,      // বাকি মুভমেন্ট ১০ সেকেন্ড (মোট ২০ সেকেন্ড)
+      firstPhaseSec: 10.0,       // প্রথম ১০ সেকেন্ড: প্রথম কোঅর্ডিনেট ও ১০s পর ১ম কলআউট
+      secondPhaseSec: 10.0,      // পরের ১০ সেকেন্ড: টার্গেট মুভমেন্ট ও ২০s পর ২য় কলআউট
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      // জেড পজিশন, ৪৫° টিল্ট ও ০° থেকে ৪৫° রোটেশন সেটিংস
       startZoomZ: 10.0,
       midRiseZoomZ: 13.5,
       finalTargetZoomZ: 17.5,
-      tiltDeg: 45,               // পুরো মুভমেন্টজুড়ে ৪৫ ডিগ্রি কাত হয়ে থাকবে
+      tiltDeg: 45,
       maxTranslateZ: 210,
-      finalRotationDeg: -45      // ০° থেকে শুরু হয়ে ৪৫° রোটেশনে গিয়ে শেষ হবে
+      finalRotationDeg: -45,
+      // তিন কালারের ওয়েভ রঙ (Aqua/Teal, Coral Red, Gold/Yellow)
+      waveColors: ['#00f5d4', '#ff595e', '#ffca3a']
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -211,11 +215,6 @@
 
     const controlPoints = [POINT_1, ...VIA_POINTS, POINT_2];
     const canalBendPath = buildSmoothBendPath(controlPoints, 16);
-
-    let totalMeters = 0;
-    for (let i = 1; i < canalBendPath.length; i++) {
-      totalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
-    }
 
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -374,33 +373,104 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    function drawPin(pt, color, text, isTarget = false) {
+    // তিন কালারের ওয়েভ (3-Color Wave) আঁকার ফাংশন
+    function drawThreeColorWave(pt, timeSec, alpha = 1) {
+      if (alpha <= 0.01) return;
       const s = toCanvas(pt.lat, pt.lng);
+
       geoCtx.save();
       geoCtx.translate(s.x, s.y);
       geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
 
-      if (isTarget) {
+      CONFIG.waveColors.forEach((color, idx) => {
+        const period = 2.1;
+        const phase = ((timeSec / period) + idx * (1 / 3)) % 1;
+        const radius = 6 + phase * 34;
+        const waveAlpha = (1 - phase) * 0.85 * alpha;
+
         geoCtx.strokeStyle = color;
-        geoCtx.lineWidth = 1.5;
+        geoCtx.globalAlpha = Math.max(0, Math.min(1, waveAlpha));
+        geoCtx.lineWidth = 2.2;
         geoCtx.beginPath();
-        geoCtx.arc(0, 0, 10, 0, Math.PI * 2);
+        geoCtx.arc(0, 0, radius, 0, Math.PI * 2);
         geoCtx.stroke();
+      });
+
+      geoCtx.globalAlpha = alpha;
+      geoCtx.fillStyle = '#ff595e';
+      geoCtx.strokeStyle = '#0f172a';
+      geoCtx.lineWidth = 1.5;
+      geoCtx.beginPath();
+      geoCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      geoCtx.fill();
+      geoCtx.stroke();
+
+      geoCtx.restore();
+    }
+
+    // ছবির স্টাইলের অ্যাঙ্গেলড লিডার কলআউট (কোণাকুণি লাইন + অনুভূমিক লাইন + টাইটেল, ডেসক্রিপশন ছাড়া)
+    function drawAngledLeaderCallout(pt, titleText, revealProgress, lineColor = '#475569') {
+      if (revealProgress <= 0.01) return;
+      const p = Math.max(0, Math.min(1, revealProgress));
+      const s = toCanvas(pt.lat, pt.lng);
+
+      // কোণাকুণি (diagonal) ও অনুভূমিক (horizontal) লিডার সেগমেন্টের দৈর্ঘ্য
+      const diagDx = 42;
+      const diagDy = -36;
+      const elbowX = diagDx;
+      const elbowY = diagDy;
+      const horizLen = 136;
+
+      geoCtx.save();
+      geoCtx.translate(s.x, s.y);
+      geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
+      geoCtx.globalAlpha = p;
+
+      geoCtx.strokeStyle = lineColor;
+      geoCtx.lineWidth = 1.6;
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+
+      // ধাপ ১: অ্যাঙ্কর পয়েন্ট থেকে কোণাকুণি লাইন
+      const diagPart = Math.min(1, p / 0.45);
+      // ধাপ ২: কোণাকুণি মাথা থেকে ডানদিকে অনুভূমিক লাইন
+      const horizPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.35) : 0;
+      // ধাপ ৩: অনুভূমিক লাইনের ওপরে টাইটেল টেক্সট
+      const textPart = p > 0.70 ? Math.min(1, (p - 0.70) / 0.30) : 0;
+
+      geoCtx.beginPath();
+      geoCtx.moveTo(0, 0);
+      geoCtx.lineTo(elbowX * diagPart, elbowY * diagPart);
+      if (horizPart > 0) {
+        geoCtx.lineTo(elbowX + horizLen * horizPart, elbowY);
+      }
+      geoCtx.stroke();
+
+      // অনুভূমিক লাইনের ওপরে শুধুমাত্র Title (ডেসক্রিপশন ছাড়া)
+      if (textPart > 0) {
+        geoCtx.globalAlpha = p * textPart;
+        geoCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        geoCtx.textAlign = 'right';
+        geoCtx.textBaseline = 'bottom';
+
+        // হালকা ব্যাকড্রপ গ্লো যাতে ম্যাপের যেকোনো অংশে লেখা স্পষ্ট দেখা যায়
+        geoCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        const tw = geoCtx.measureText(titleText).width;
+        const tx = elbowX + horizLen;
+        const ty = elbowY - 4;
+        geoCtx.fillRect(tx - tw - 6, ty - 16, tw + 10, 18);
+
+        geoCtx.fillStyle = '#0f172a';
+        geoCtx.fillText(titleText, tx - 2, ty);
       }
 
-      geoCtx.fillStyle = color; geoCtx.strokeStyle = '#070d16'; geoCtx.lineWidth = 1.5;
-      geoCtx.beginPath(); geoCtx.arc(0, 0, 4.6, 0, Math.PI * 2); geoCtx.fill(); geoCtx.stroke();
-
-      geoCtx.font = '600 11.5px system-ui, sans-serif';
-      const pad = 7, tw = geoCtx.measureText(text).width;
-      const bx = 10, by = -22;
-      geoCtx.fillStyle = 'rgba(15, 23, 42, 0.92)'; geoCtx.fillRect(bx, by, tw + pad * 2, 19);
-      geoCtx.strokeStyle = color; geoCtx.lineWidth = 1; geoCtx.strokeRect(bx, by, tw + pad * 2, 19);
-      geoCtx.fillStyle = '#f8fafc'; geoCtx.fillText(text, bx + pad, by + 13.5);
       geoCtx.restore();
     }
 
     let trimRatio = 0;
+    let callout1Reveal = 0;
+    let callout2Reveal = 0;
+    let secondWaveAlpha = 0;
 
     function applyCamera3DTransform() {
       const steadyScale = 1.65;
@@ -408,7 +478,7 @@
         `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${steadyScale.toFixed(3)})`;
     }
 
-    function render() {
+    function render(currentElapsedSec) {
       applyCamera3DTransform();
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
@@ -450,17 +520,27 @@
         geoCtx.restore();
       }
 
-      drawPin(POINT_1, '#00bfa5', 'প্রথম কোঅর্ডিনেট', false);
-      drawPin(POINT_2, '#eab308', 'টার্গেট কোঅর্ডিনেট', true);
+      // প্রথম স্থানে তিন কালারের ওয়েভ ও ১০s পর ১ম কলআউট
+      drawThreeColorWave(POINT_1, currentElapsedSec, 1);
+      drawAngledLeaderCallout(POINT_1, CALLOUT_1_TITLE, callout1Reveal, '#334155');
+
+      // ১০s পর দ্বিতীয় স্থানে তিন কালারের ওয়েভ ও ২০s-এ ২য় কলআউট
+      if (secondWaveAlpha > 0) {
+        drawThreeColorWave(POINT_2, currentElapsedSec, secondWaveAlpha);
+      }
+      drawAngledLeaderCallout(POINT_2, CALLOUT_2_TITLE, callout2Reveal, '#334155');
     }
 
     let elapsed = 0, lastTs = null;
-    let phaseLabel = 'প্রথম কোঅর্ডিনেট (১০s)';
+    let phaseLabel = 'প্রথম স্থান (১০s)';
 
     function restart() {
       elapsed = 0;
       lastTs = null;
       trimRatio = 0;
+      callout1Reveal = 0;
+      callout2Reveal = 0;
+      secondWaveAlpha = 0;
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
@@ -479,12 +559,15 @@
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
       if (elapsed <= CONFIG.firstPhaseSec) {
-        // ধাপ ১ (0s - 10s): প্রথম কোঅর্ডিনেটে ১০ সেকেন্ড স্মুথ জুম-ইন
+        // প্রথম ১০ সেকেন্ড (0s - 10s): প্রথম কোঅর্ডিনেটে জুম-ইন ও ১০s পূর্ণ হওয়ার সময় ১ম কলআউট
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
         const p1Ease = easeInOutCubic(p1Prog);
 
-        phaseLabel = 'প্রথম কোঅর্ডিনেট (১০s)';
+        phaseLabel = 'প্রথম স্থান (১০s)';
         trimRatio = p1Ease * 0.40;
+        callout1Reveal = elapsed >= 9.0 ? easeInOutCubic((elapsed - 9.0) / 1.0) : 0;
+        callout2Reveal = 0;
+        secondWaveAlpha = 0;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat;
@@ -492,12 +575,15 @@
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
         }
       } else {
-        // ধাপ ২ (10s - 20s): বাকি ১০ সেকেন্ড মুভমেন্ট করে টার্গেট কোঅর্ডিনেটে (Z 17.5) পৌঁছানো
+        // পরের ১০ সেকেন্ড (10s - 20s): টার্গেটের দিকে মুভমেন্ট, ২য় স্থানে ৩-কালার ওয়েভ ও ২০s-এ ২য় কলআউট
         const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
         const p2Ease = easeInOutCubic(p2Prog);
 
-        phaseLabel = 'বাকি মুভমেন্ট → টার্গেট কোঅর্ডিনেট (১০s)';
+        phaseLabel = '২য় স্থান মুভমেন্ট ও কলআউট (১০s)';
         trimRatio = 0.40 + 0.60 * p2Ease;
+        callout1Reveal = 1;
+        secondWaveAlpha = Math.min(1, p2Prog * 2.5);
+        callout2Reveal = elapsed >= 18.8 ? easeInOutCubic((elapsed - 18.8) / 1.2) : 0;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
@@ -507,16 +593,15 @@
       }
 
       if (autoCameraActive) {
-        // ০° থেকে শুরু হয়ে ৪৫° রোটেশনে গিয়ে শেষ হবে (0° -> -45°)
         cam.rotZ = CONFIG.finalRotationDeg * totalEase;
         cam.tiltX = CONFIG.tiltDeg;
         cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * totalEase);
       }
 
-      render();
+      render(elapsed);
 
       statusText.textContent =
-        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}° / -45°`;
+        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}°`;
 
       requestAnimationFrame(loop);
     }
@@ -536,6 +621,9 @@
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
       trimRatio = 1;
+      callout1Reveal = 1;
+      callout2Reveal = 1;
+      secondWaveAlpha = 1;
       autoCameraActive = false;
       cam.lat = POINT_2.lat;
       cam.lng = POINT_2.lng;
