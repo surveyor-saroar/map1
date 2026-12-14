@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Pure Line Callout (Title Above, Km Below)</title>
+  <title>OpenStreetMap - Balanced Pure Line Callout (Title Above, Km Below)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -445,27 +445,21 @@
       hudCtx.restore();
     }
 
-    // পিওর লাইন-টাইপ কলআউট: কোনো বক্স বা গ্রাউন্ড ছাড়া, লাইনের ওপরে শুধু লেখা এবং নিচে শুধু কিলোমিটার প্রকাশ
+    // পিওর লাইন-টাইপ কলআউট: অনুভূমিক লাইন ছোট (88px ফিক্সড), লেখা বাঁ দিকে সরানো যাতে ডানদিকে বেরিয়ে না যায় এবং উভয় কলআউট সমান থাকে
     function drawPureLineCallout(pt, titleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
-      const elbowX = 32;
+      const elbowX = 24;
       const elbowY = -42;
+      const horizLen = 88; // অনুভূমিক লাইন ছোট ও নির্দিষ্ট (বড় করা যাবে না)
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
       hudCtx.globalAlpha = p;
 
-      hudCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      const titleW = hudCtx.measureText(titleText).width;
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
-      hudCtx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      const kmW = hudCtx.measureText(kmText).width;
-
-      // লেখার দৈর্ঘ্য অনুযায়ী অনুভূমিক লাইনের দৈর্ঘ্য
-      const horizLen = Math.max(titleW, kmW) + 14;
 
       const diagPart = Math.min(1, p / 0.42);
       const horizPart = p > 0.42 ? Math.min(1, (p - 0.42) / 0.33) : 0;
@@ -485,30 +479,30 @@
       }
       hudCtx.stroke();
 
-      // কোনো বক্স বা গ্রাউন্ড ছাড়া লাইনের ওপরে টাইটেল এবং নিচে কিলোমিটার
+      // বড় লেখা ডানদিকে সরে না গিয়ে বাঁ দিকে (কর্নারের কাছ থেকে) শুরু হবে, যাতে ছোট লাইনের সাথে ও ২য় কলআউটের সমান থাকে
       if (textPart > 0) {
         hudCtx.globalAlpha = p * textPart;
-        const txRight = elbowX + horizLen;
+        const txLeft = elbowX + 2;
 
-        // লাইনের ওপরে শুধু লেখা (Title)
-        hudCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-        hudCtx.textAlign = 'right';
+        // লাইনের ওপরে শুধু লেখা (Title) — বাঁ দিক থেকে অ্যালাইনড
+        hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        hudCtx.textAlign = 'left';
         hudCtx.textBaseline = 'bottom';
         hudCtx.lineJoin = 'round';
         hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         hudCtx.lineWidth = 3;
-        hudCtx.strokeText(titleText, txRight, elbowY - 5);
+        hudCtx.strokeText(titleText, txLeft, elbowY - 5);
         hudCtx.fillStyle = '#0f172a';
-        hudCtx.fillText(titleText, txRight, elbowY - 5);
+        hudCtx.fillText(titleText, txLeft, elbowY - 5);
 
-        // লাইনের নিচে শুধু কিলোমিটার প্রকাশ
-        hudCtx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        // লাইনের নিচে শুধু কিলোমিটার প্রকাশ — বাঁ দিক থেকে অ্যালাইনড
+        hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         hudCtx.textBaseline = 'top';
         hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         hudCtx.lineWidth = 3;
-        hudCtx.strokeText(kmText, txRight, elbowY + 5);
+        hudCtx.strokeText(kmText, txLeft, elbowY + 5);
         hudCtx.fillStyle = '#581c87';
-        hudCtx.fillText(kmText, txRight, elbowY + 5);
+        hudCtx.fillText(kmText, txLeft, elbowY + 5);
       }
 
       hudCtx.restore();
@@ -577,7 +571,7 @@
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
 
-      // প্রথম ও দ্বিতীয় পিওর লাইন কলআউট (ওপরে শুধু লেখা, নিচে শুধু কিলোমিটার প্রকাশ)
+      // প্রথম ও দ্বিতীয় পিওর লাইন কলআউট (ছোট লাইন, বাঁ দিকে সরানো লেখা, ওপরে টাইটেল ও নিচে কিলোমিটার)
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, currentKm, callout1Reveal);
       drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal);
     }
