@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Callouts & 3-Color Waves (20s)</title>
+  <title>OpenStreetMap - Crisp Upright Callouts & 3-Color Waves (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -92,8 +92,8 @@
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
 
     const CONFIG = {
-      firstPhaseSec: 10.0,       // প্রথম ১০ সেকেন্ড: প্রথম কোঅর্ডিনেট ও ১০s পর ১ম কলআউট
-      secondPhaseSec: 10.0,      // পরের ১০ সেকেন্ড: টার্গেট মুভমেন্ট ও ২০s পর ২য় কলআউট
+      firstPhaseSec: 10.0,
+      secondPhaseSec: 10.0,
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
@@ -106,7 +106,6 @@
       tiltDeg: 45,
       maxTranslateZ: 210,
       finalRotationDeg: -45,
-      // তিন কালারের ওয়েভ রঙ (Aqua/Teal, Coral Red, Gold/Yellow)
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a']
     };
 
@@ -172,16 +171,6 @@
       const mercN = Math.PI - (2 * Math.PI * wy) / scale;
       const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(mercN) - Math.exp(-mercN)));
       return { lat, lng };
-    }
-
-    function haversineMeters(a, b) {
-      const R = 6371000;
-      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-      const lat1 = (a.lat * Math.PI) / 180;
-      const lat2 = (b.lat * Math.PI) / 180;
-      const s = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-      return 2 * R * Math.asin(Math.sqrt(s));
     }
 
     function buildSmoothBendPath(controlPts, stepsPerSegment = 16) {
@@ -373,7 +362,13 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // তিন কালারের ওয়েভ (3-Color Wave) আঁকার ফাংশন
+    // 3D X-Tilt ফোরশর্টেনিং সংশোধন করে সোজা উল্লম্ব স্কেল
+    function getUprightYScale() {
+      const rad = (cam.tiltX * Math.PI) / 180;
+      const cosVal = Math.max(0.45, Math.cos(rad));
+      return 1 / cosVal;
+    }
+
     function drawThreeColorWave(pt, timeSec, alpha = 1) {
       if (alpha <= 0.01) return;
       const s = toCanvas(pt.lat, pt.lng);
@@ -381,6 +376,7 @@
       geoCtx.save();
       geoCtx.translate(s.x, s.y);
       geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
+      geoCtx.scale(1, getUprightYScale());
 
       CONFIG.waveColors.forEach((color, idx) => {
         const period = 2.1;
@@ -408,34 +404,30 @@
       geoCtx.restore();
     }
 
-    // ছবির স্টাইলের অ্যাঙ্গেলড লিডার কলআউট (কোণাকুণি লাইন + অনুভূমিক লাইন + টাইটেল, ডেসক্রিপশন ছাড়া)
-    function drawAngledLeaderCallout(pt, titleText, revealProgress, lineColor = '#475569') {
+    // আরও খাঁড়া/সুগঠিত লিডার লাইন ও একদম সোজা টাইটেল কলআউট (ডেসক্রিপশন ছাড়া)
+    function drawAngledLeaderCallout(pt, titleText, revealProgress, lineColor = '#334155') {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = toCanvas(pt.lat, pt.lng);
 
-      // কোণাকুণি (diagonal) ও অনুভূমিক (horizontal) লিডার সেগমেন্টের দৈর্ঘ্য
-      const diagDx = 42;
-      const diagDy = -36;
-      const elbowX = diagDx;
-      const elbowY = diagDy;
-      const horizLen = 136;
+      // নিচ থেকে আরও খাঁড়াভাবে ওপরে উঠে ডানদিকে সোজা অনুভূমিক লাইন
+      const elbowX = 24;
+      const elbowY = -48;
+      const horizLen = 148;
 
       geoCtx.save();
       geoCtx.translate(s.x, s.y);
       geoCtx.rotate((-cam.rotZ * Math.PI) / 180);
+      geoCtx.scale(1, getUprightYScale());
       geoCtx.globalAlpha = p;
 
       geoCtx.strokeStyle = lineColor;
-      geoCtx.lineWidth = 1.6;
+      geoCtx.lineWidth = 1.7;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
 
-      // ধাপ ১: অ্যাঙ্কর পয়েন্ট থেকে কোণাকুণি লাইন
       const diagPart = Math.min(1, p / 0.45);
-      // ধাপ ২: কোণাকুণি মাথা থেকে ডানদিকে অনুভূমিক লাইন
       const horizPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.35) : 0;
-      // ধাপ ৩: অনুভূমিক লাইনের ওপরে টাইটেল টেক্সট
       const textPart = p > 0.70 ? Math.min(1, (p - 0.70) / 0.30) : 0;
 
       geoCtx.beginPath();
@@ -446,19 +438,18 @@
       }
       geoCtx.stroke();
 
-      // অনুভূমিক লাইনের ওপরে শুধুমাত্র Title (ডেসক্রিপশন ছাড়া)
       if (textPart > 0) {
         geoCtx.globalAlpha = p * textPart;
-        geoCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        geoCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
         geoCtx.textAlign = 'right';
         geoCtx.textBaseline = 'bottom';
 
-        // হালকা ব্যাকড্রপ গ্লো যাতে ম্যাপের যেকোনো অংশে লেখা স্পষ্ট দেখা যায়
-        geoCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
         const tw = geoCtx.measureText(titleText).width;
         const tx = elbowX + horizLen;
-        const ty = elbowY - 4;
-        geoCtx.fillRect(tx - tw - 6, ty - 16, tw + 10, 18);
+        const ty = elbowY - 5;
+
+        geoCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        geoCtx.fillRect(tx - tw - 8, ty - 17, tw + 12, 19);
 
         geoCtx.fillStyle = '#0f172a';
         geoCtx.fillText(titleText, tx - 2, ty);
@@ -520,11 +511,9 @@
         geoCtx.restore();
       }
 
-      // প্রথম স্থানে তিন কালারের ওয়েভ ও ১০s পর ১ম কলআউট
       drawThreeColorWave(POINT_1, currentElapsedSec, 1);
       drawAngledLeaderCallout(POINT_1, CALLOUT_1_TITLE, callout1Reveal, '#334155');
 
-      // ১০s পর দ্বিতীয় স্থানে তিন কালারের ওয়েভ ও ২০s-এ ২য় কলআউট
       if (secondWaveAlpha > 0) {
         drawThreeColorWave(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
@@ -559,7 +548,6 @@
       const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
       if (elapsed <= CONFIG.firstPhaseSec) {
-        // প্রথম ১০ সেকেন্ড (0s - 10s): প্রথম কোঅর্ডিনেটে জুম-ইন ও ১০s পূর্ণ হওয়ার সময় ১ম কলআউট
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
         const p1Ease = easeInOutCubic(p1Prog);
 
@@ -575,7 +563,6 @@
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
         }
       } else {
-        // পরের ১০ সেকেন্ড (10s - 20s): টার্গেটের দিকে মুভমেন্ট, ২য় স্থানে ৩-কালার ওয়েভ ও ২০s-এ ২য় কলআউট
         const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
         const p2Ease = easeInOutCubic(p2Prog);
 
