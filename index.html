@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Upright Screen-Space Callouts & 3-Color Waves (20s)</title>
+  <title>OpenStreetMap - Canal Irrigation, Yield Badges & Lilac Callouts (20s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -33,7 +33,6 @@
     #osmCanvas { z-index: 1; }
     #geoCanvas { z-index: 2; pointer-events: none; }
 
-    /* ২ডি স্ক্রিন ওভারলে ক্যানভাস: এর ফলে ম্যাপ ৪৫° কাত বা ঘুরলেও কলআউট টাইটেল একদম সোজাসুজি ও খাড়াখাড়ি থাকবে */
     #hudCanvas {
       position: fixed;
       left: 0; top: 0;
@@ -46,16 +45,17 @@
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; }
     .btn {
       background: rgba(15, 23, 42, 0.92); color: #f8fafc;
-      border: 1px solid rgba(0, 245, 212, 0.4); padding: 7px 12px;
+      border: 1px solid rgba(196, 181, 253, 0.45); padding: 7px 12px;
       border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .btn:hover { background: rgba(0, 245, 212, 0.18); }
+    .btn:hover { background: rgba(196, 181, 253, 0.2); }
 
-    .bottom-bar {
+    /* নিচে শুধু ছোট স্ট্যাটাস ব্যাজ */
+    .status-badge {
       position: fixed; bottom: 14px; left: 14px; z-index: 30;
-      background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
-      border: 1px solid rgba(0, 245, 212, 0.35); padding: 8px 13px;
-      border-radius: 7px; font-size: 12px; line-height: 1.5;
+      background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+      border: 1px solid rgba(196, 181, 253, 0.45); padding: 6px 11px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 600;
     }
   </style>
 </head>
@@ -65,10 +65,10 @@
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
     <button class="btn" id="resetViewBtn">টার্গেট কোঅর্ডিনেট Z 17.5</button>
     <button class="btn" id="replayBtn">আবার চালান (20s)</button>
-    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন ও কলআউট</button>
+    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন ও ব্যাজ</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">সোজাসুজি টাইটেল কলআউট ও ৩-কালার ওয়েভ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="status-badge" id="statusBadge">২০s সেচ ও ধান উৎপাদন ম্যাপ প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -102,6 +102,16 @@
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডাল লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
 
+    // বাস্তবসম্মত সেচ ও ধান উৎপাদনের হিসাব প্যারামিটার (প্রয়োজনমতো মান পরিবর্তন করতে পারবেন)
+    const CANAL_SURVEY = {
+      avgCanalWidthM: 8.5,         // খালের গড় প্রস্থ (মিটার)
+      avgWaterDepthM: 1.4,         // গড় কার্যকর পানি গভীরতা (মিটার)
+      flowTurnsPerYear: 18,        // বছরে খালের পানি প্রবাহ/চক্র সংখ্যা
+      waterDutyM3PerAcre: 3400,    // একর প্রতি বার্ষিক সেচ পানির চাহিদা (m³)
+      commandMultiplier: 0.42,     // খালের দৈর্ঘ্য ও প্রস্থের সাপেক্ষে কার্যকর কমান্ড এরিয়া ফ্যাক্টর
+      extraPaddyTonPerAcre: 0.65   // সেচের ফলে একর প্রতি অতিরিক্ত ধান উৎপাদন (মেট্রিক টন/একর)
+    };
+
     const CONFIG = {
       firstPhaseSec: 10.0,
       secondPhaseSec: 10.0,
@@ -119,7 +129,9 @@
       finalRotationDeg: -45,
       perspectivePx: 950,
       steadyScale: 1.65,
-      waveColors: ['#00f5d4', '#ff595e', '#ffca3a']
+      waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
+      lilacLeaderColor: '#c4b5fd',   // হালকা বেগুনি লিডার লাইন
+      lilacBlinkColor: '#e9d5ff'     // চার কোণার ব্লিঙ্কিং রঙ
     };
 
     const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
@@ -132,7 +144,7 @@
     const geoCtx = geoCanvas.getContext('2d');
     const hudCanvas = document.getElementById('hudCanvas');
     const hudCtx = hudCanvas.getContext('2d');
-    const statusText = document.getElementById('statusText');
+    const statusBadge = document.getElementById('statusBadge');
 
     let vw = 0, vh = 0;
     let cw = 0, ch = 0;
@@ -191,6 +203,16 @@
       return { lat, lng };
     }
 
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const lat1 = (a.lat * Math.PI) / 180;
+      const lat2 = (b.lat * Math.PI) / 180;
+      const s = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
     function buildSmoothBendPath(controlPts, stepsPerSegment = 16) {
       if (controlPts.length <= 2) return controlPts;
       const out = [];
@@ -223,6 +245,28 @@
     const controlPoints = [POINT_1, ...VIA_POINTS, POINT_2];
     const canalBendPath = buildSmoothBendPath(controlPoints, 16);
 
+    let totalCanalMeters = 0;
+    for (let i = 1; i < canalBendPath.length; i++) {
+      totalCanalMeters += haversineMeters(canalBendPath[i - 1], canalBendPath[i]);
+    }
+
+    function computeCanalMetrics(ratio01) {
+      const r = Math.max(0, Math.min(1, ratio01));
+      const segMeters = totalCanalMeters * r;
+      const segKm = segMeters / 1000;
+      const canalVolumeM3 = segMeters * CANAL_SURVEY.avgCanalWidthM * CANAL_SURVEY.avgWaterDepthM;
+      const annualWaterM3 = canalVolumeM3 * CANAL_SURVEY.flowTurnsPerYear;
+      const irrigatedAcres = (annualWaterM3 / CANAL_SURVEY.waterDutyM3PerAcre) * CANAL_SURVEY.commandMultiplier;
+      const extraPaddyTons = irrigatedAcres * CANAL_SURVEY.extraPaddyTonPerAcre;
+      return {
+        segMeters,
+        segKm,
+        annualWaterM3,
+        irrigatedAcres,
+        extraPaddyTons
+      };
+    }
+
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
@@ -244,29 +288,24 @@
       return { x: cw / 2 + (pt.x - c.x), y: ch / 2 + (pt.y - c.y) };
     }
 
-    // ৩ডি টিল্ট ও রোটেশন পার হয়ে ঠিক স্ক্রিনের কোন পিক্সেলে কোঅর্ডিনেটটি আছে তা নির্ভুলভাবে বের করা
     function projectLatLngToScreen(lat, lng) {
       const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
       const pt = toWorldPx(lat, lng, cam.zoom);
       const dx = pt.x - c.x;
       const dy = pt.y - c.y;
 
-      // ১. scale(steadyScale)
       const sx = dx * CONFIG.steadyScale;
       const sy = dy * CONFIG.steadyScale;
 
-      // ২. rotateZ(cam.rotZ)
       const rz = (cam.rotZ * Math.PI) / 180;
       const rx = sx * Math.cos(rz) - sy * Math.sin(rz);
       const ry = sx * Math.sin(rz) + sy * Math.cos(rz);
 
-      // ৩. rotateX(cam.tiltX)
       const tx = (cam.tiltX * Math.PI) / 180;
       const x3 = rx;
       const y3 = ry * Math.cos(tx);
       const z3 = ry * Math.sin(tx) + cam.posZ;
 
-      // ৪. CSS perspective projection
       const denom = Math.max(120, CONFIG.perspectivePx - z3);
       const persp = CONFIG.perspectivePx / denom;
 
@@ -274,6 +313,16 @@
         x: vw / 2 + x3 * persp,
         y: vh / 2 + y3 * persp
       };
+    }
+
+    function getCurrentPathTipScreen() {
+      if (canalBendPath.length <= 1) return projectLatLngToScreen(POINT_1.lat, POINT_1.lng);
+      const idx = Math.min(
+        canalBendPath.length - 1,
+        Math.max(0, Math.floor(trimRatio * (canalBendPath.length - 1)))
+      );
+      const pt = canalBendPath[idx];
+      return projectLatLngToScreen(pt.lat, pt.lng);
     }
 
     function viewportToLatLng(vx, vy) {
@@ -412,7 +461,55 @@
       drawTileLayerAtZoom(targetZ);
     }
 
-    // ২ডি স্ক্রিন-স্পেসে তিন কালারের ওয়েভ (সবসময় গোলাকার ও স্পষ্ট)
+    // চার কোণায় ব্লিঙ্কিং কর্নার মার্ক আঁকার হেল্পার
+    function drawFourCornerBlink(x, y, w, h, timeSec, alpha = 1) {
+      const blinkPulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * 8.5));
+      const len = 6;
+      hudCtx.save();
+      hudCtx.strokeStyle = CONFIG.lilacBlinkColor;
+      hudCtx.lineWidth = 1.8;
+      hudCtx.globalAlpha = Math.max(0, Math.min(1, alpha * blinkPulse));
+
+      // Top-Left
+      hudCtx.beginPath();
+      hudCtx.moveTo(x, y + len); hudCtx.lineTo(x, y); hudCtx.lineTo(x + len, y);
+      // Top-Right
+      hudCtx.moveTo(x + w - len, y); hudCtx.lineTo(x + w, y); hudCtx.lineTo(x + w, y + len);
+      // Bottom-Right
+      hudCtx.moveTo(x + w, y + h - len); hudCtx.lineTo(x + w, y + h); hudCtx.lineTo(x + w - len, y + h);
+      // Bottom-Left
+      hudCtx.moveTo(x + len, y + h); hudCtx.lineTo(x, y + h); hudCtx.lineTo(x, y + h - len);
+      hudCtx.stroke();
+      hudCtx.restore();
+    }
+
+    // ছোট ব্যাজ আঁকার ফাংশন (কোনো কার্ড নয়, শুধু ছোট পিল/ব্যাজ + চার কোণায় ব্লিঙ্কিং)
+    function drawSmallMapBadge(x, y, labelText, accentColor, timeSec, alpha = 1) {
+      if (alpha <= 0.02) return;
+      hudCtx.save();
+      hudCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      hudCtx.font = '600 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      const tw = hudCtx.measureText(labelText).width;
+      const padX = 9;
+      const bw = tw + padX * 2;
+      const bh = 22;
+
+      hudCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      hudCtx.fillRect(x, y, bw, bh);
+
+      hudCtx.strokeStyle = accentColor;
+      hudCtx.lineWidth = 1;
+      hudCtx.strokeRect(x, y, bw, bh);
+
+      hudCtx.fillStyle = '#f8fafc';
+      hudCtx.textAlign = 'left';
+      hudCtx.textBaseline = 'middle';
+      hudCtx.fillText(labelText, x + padX, y + bh / 2 + 0.5);
+      hudCtx.restore();
+
+      drawFourCornerBlink(x, y, bw, bh, timeSec, alpha);
+    }
+
     function drawThreeColorWaveHUD(pt, timeSec, alpha = 1) {
       if (alpha <= 0.01) return;
       const s = projectLatLngToScreen(pt.lat, pt.lng);
@@ -446,29 +543,28 @@
       hudCtx.restore();
     }
 
-    // ২ডি স্ক্রিন-স্পেস কলআউট: ম্যাপ যেভাবেই ঘুরুক বা কাত হোক, টাইটেল সবসময় একদম সোজাসুজি ও খাড়াখাড়ি থাকবে
-    function drawUprightScreenCallout(pt, titleText, revealProgress, lineColor = '#334155') {
+    // কলআউট: হালকা বেগুনি লিডার লাইন, টাইটেল একদম সোজা, টাইটেলের নিচে অংশ দূরত্ব (কিমিঃ) ও চার কোণায় ব্লিঙ্কিং
+    function drawLilacCalloutWithDistance(pt, titleText, kmValue, revealProgress, timeSec) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
-      // নিচ থেকে কোণাকুণি উঠে এসে একদম সোজা অনুভূমিক লাইন
       const elbowX = 28;
       const elbowY = -44;
-      const horizLen = 152;
+      const horizLen = 156;
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
       hudCtx.globalAlpha = p;
 
-      hudCtx.strokeStyle = lineColor;
-      hudCtx.lineWidth = 1.7;
+      hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
+      hudCtx.lineWidth = 1.8;
       hudCtx.lineCap = 'round';
       hudCtx.lineJoin = 'round';
 
-      const diagPart = Math.min(1, p / 0.45);
-      const horizPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.35) : 0;
-      const textPart = p > 0.70 ? Math.min(1, (p - 0.70) / 0.30) : 0;
+      const diagPart = Math.min(1, p / 0.42);
+      const horizPart = p > 0.42 ? Math.min(1, (p - 0.42) / 0.33) : 0;
+      const textPart = p > 0.68 ? Math.min(1, (p - 0.68) / 0.32) : 0;
 
       hudCtx.beginPath();
       hudCtx.moveTo(0, 0);
@@ -478,22 +574,44 @@
       }
       hudCtx.stroke();
 
-      // অনুভূমিক লাইনের ঠিক ওপরে একদম সোজাসুজি ও খাড়াখাড়ি টাইটেল
       if (textPart > 0) {
+        const txRight = elbowX + horizLen;
+        hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const titleW = hudCtx.measureText(titleText).width;
+        const distLabel = `${kmValue.toFixed(3)} কিমিঃ`;
+        hudCtx.font = '600 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const distW = hudCtx.measureText(distLabel).width;
+
+        const boxW = Math.max(titleW, distW) + 16;
+        const boxH = 34;
+        const boxX = txRight - boxW;
+        const boxY = elbowY - boxH - 4;
+
         hudCtx.globalAlpha = p * textPart;
-        hudCtx.font = '700 13.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        hudCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        hudCtx.fillRect(boxX, boxY, boxW, boxH);
+
+        hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
+        hudCtx.lineWidth = 1;
+        hudCtx.strokeRect(boxX, boxY, boxW, boxH);
+
+        // টাইটেল (একদম সোজা)
+        hudCtx.font = '700 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        hudCtx.fillStyle = '#f8fafc';
         hudCtx.textAlign = 'right';
-        hudCtx.textBaseline = 'bottom';
+        hudCtx.textBaseline = 'top';
+        hudCtx.fillText(titleText, txRight - 8, boxY + 4);
 
-        const tw = hudCtx.measureText(titleText).width;
-        const tx = elbowX + horizLen;
-        const ty = elbowY - 5;
+        // টাইটেলের নিচে অংশ দূরত্ব (কিমিঃ)
+        hudCtx.font = '600 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        hudCtx.fillStyle = '#e9d5ff';
+        hudCtx.fillText(distLabel, txRight - 8, boxY + 19);
 
-        hudCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-        hudCtx.fillRect(tx - tw - 8, ty - 18, tw + 12, 20);
+        hudCtx.restore();
 
-        hudCtx.fillStyle = '#0f172a';
-        hudCtx.fillText(titleText, tx - 2, ty);
+        // চার কোণায় ব্লিঙ্কিং (স্ক্রিন কোঅর্ডিনেটে)
+        drawFourCornerBlink(s.x + boxX, s.y + boxY, boxW, boxH, timeSec, p * textPart);
+        return;
       }
 
       hudCtx.restore();
@@ -551,20 +669,58 @@
         geoCtx.restore();
       }
 
-      // স্ক্রিন-স্পেস HUD ক্যানভাস পরিষ্কার করে সোজা কলআউট ও ওয়েভ আঁকা
       hudCtx.clearRect(0, 0, vw, vh);
 
-      drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
-      drawUprightScreenCallout(POINT_1, CALLOUT_1_TITLE, callout1Reveal, '#334155');
+      const metrics = computeCanalMetrics(trimRatio);
+      const totalKm = totalCanalMeters / 1000;
 
+      // প্রথম ও দ্বিতীয় স্থানে ৩-কালার ওয়েভ
+      drawThreeColorWaveHUD(POINT_1, currentElapsedSec, 1);
       if (secondWaveAlpha > 0) {
         drawThreeColorWaveHUD(POINT_2, currentElapsedSec, secondWaveAlpha);
       }
-      drawUprightScreenCallout(POINT_2, CALLOUT_2_TITLE, callout2Reveal, '#334155');
+
+      // প্রথম ও দ্বিতীয় কলআউট (টাইটেলের নিচে অংশ দূরত্ব কিমিঃ + হালকা বেগুনি লিডার + চার কোণায় ব্লিঙ্কিং)
+      drawLilacCalloutWithDistance(POINT_1, CALLOUT_1_TITLE, metrics.segKm, callout1Reveal, currentElapsedSec);
+      drawLilacCalloutWithDistance(POINT_2, CALLOUT_2_TITLE, totalKm, callout2Reveal, currentElapsedSec);
+
+      // ম্যাপের ওপর সরাসরি ছোট ব্যাজ: পানির হিসাব, সেচযোগ্য একর এবং অতিরিক্ত মেট্রিক টন ধান
+      if (trimRatio > 0.02) {
+        const tip = getCurrentPathTipScreen();
+        const bx = Math.min(vw - 240, Math.max(16, tip.x + 18));
+        const by = Math.min(vh - 110, Math.max(64, tip.y + 12));
+
+        drawSmallMapBadge(
+          bx,
+          by,
+          `পানি: ${Math.round(metrics.annualWaterM3).toLocaleString('bn-BD')} ঘনমি./বছর`,
+          '#38bdf8',
+          currentElapsedSec,
+          1
+        );
+        drawSmallMapBadge(
+          bx,
+          by + 28,
+          `সেচ: ${metrics.irrigatedAcres.toFixed(2)} একর জমি`,
+          '#34d399',
+          currentElapsedSec,
+          1
+        );
+        drawSmallMapBadge(
+          bx,
+          by + 56,
+          `অতিরিক্ত ধান: ${metrics.extraPaddyTons.toFixed(2)} মে. টন`,
+          '#facc15',
+          currentElapsedSec,
+          1
+        );
+      }
+
+      statusBadge.textContent =
+        `${currentElapsedSec.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | দূরত্ব: ${metrics.segKm.toFixed(3)} কিমিঃ | সেচ: ${metrics.irrigatedAcres.toFixed(2)} একর | ধান: ${metrics.extraPaddyTons.toFixed(2)} মে. টন`;
     }
 
     let elapsed = 0, lastTs = null;
-    let phaseLabel = 'প্রথম স্থান (১০s)';
 
     function restart() {
       elapsed = 0;
@@ -594,7 +750,6 @@
         const p1Prog = elapsed / CONFIG.firstPhaseSec;
         const p1Ease = easeInOutCubic(p1Prog);
 
-        phaseLabel = 'প্রথম স্থান (১০s)';
         trimRatio = p1Ease * 0.40;
         callout1Reveal = elapsed >= 9.0 ? easeInOutCubic((elapsed - 9.0) / 1.0) : 0;
         callout2Reveal = 0;
@@ -609,7 +764,6 @@
         const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
         const p2Ease = easeInOutCubic(p2Prog);
 
-        phaseLabel = '২য় স্থান মুভমেন্ট ও কলআউট (১০s)';
         trimRatio = 0.40 + 0.60 * p2Ease;
         callout1Reveal = 1;
         secondWaveAlpha = Math.min(1, p2Prog * 2.5);
@@ -629,10 +783,6 @@
       }
 
       render(elapsed);
-
-      statusText.textContent =
-        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}°`;
-
       requestAnimationFrame(loop);
     }
 
