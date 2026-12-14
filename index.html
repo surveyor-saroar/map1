@@ -87,27 +87,29 @@
       display: block;
     }
 
-    /* বাম কোণের নিচে ছোট টেলিমেট্রি কার্ড */
+    /* বাম কোণের নিচে ছোট টেলিমেট্রি কার্ড (১৫% বর্ধিত) */
     #miniTelemetry {
       position: fixed;
-      left: 12px;
-      bottom: 12px;
+      left: 14px;
+      bottom: 14px;
       z-index: 25;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.84);
       color: #f8fafc;
       border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 10px;
-      line-height: 1.42;
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      line-height: 1.45;
       pointer-events: none;
       backdrop-filter: blur(4px);
-      max-width: 225px;
+      max-width: 260px;
+      transform: scale(1.15);
+      transform-origin: left bottom;
     }
     .telem-row {
       display: flex;
       justify-content: space-between;
-      gap: 8px;
+      gap: 9px;
       white-space: nowrap;
     }
     .telem-key {
@@ -118,7 +120,7 @@
       color: #facc15;
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 9.5px;
+      font-size: 10.9px;
     }
 
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -272,7 +274,8 @@
       // প্রত্যার্পণের সময় জেড পজিশন ১৭ রাখা হবে
       returnPosZ: 17,
       finalRotationDeg: -45,
-      endSpotSwingDeg: 25,
+      // প্রত্যার্পণের সময় হালকা রোটেসান (-51° পর্যন্ত হালকা অতিরিক্ত রোটেসান)
+      returnLightRotDeg: -51,
       perspectivePx: 1400,
       steadyScale: 1.55,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
@@ -1405,23 +1408,26 @@
           cam.zoom = CONFIG.endReturnZoomZ;
         }
 
-        // জেড পজিশন: মূল ধাপে ওয়েভ, প্রত্যার্পণে জেড পজিশন ১৭ রাখা হবে
+        // জেড পজিশন: মূল ধাপে ওয়েভ, প্রত্যার্পণে জেড পজিশন ১৭ রেখে যাবে
         if (elapsed <= STEP2_END_SEC) {
           cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase);
-        } else if (elapsed <= RETURN_END_SEC) {
-          cam.posZ = CONFIG.returnPosZ;
         } else {
           cam.posZ = CONFIG.returnPosZ;
         }
 
+        // রোটেসান: মূল ধাপে finalRotationDeg, প্রত্যার্পণের সময় হালকা রোটেসান (returnLightRotDeg)
         const baseRotZ = CONFIG.finalRotationDeg * mainMoveEase;
-        let endSwingRotZ = 0;
-        if (elapsed > RETURN_START_SEC && elapsed <= RETURN_END_SEC) {
+        if (elapsed <= RETURN_START_SEC) {
+          cam.rotZ = baseRotZ;
+        } else if (elapsed <= RETURN_END_SEC) {
           const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
-          const returnWave = Math.sin(Math.PI * easeInOutCubic(retProg));
-          endSwingRotZ = CONFIG.endSpotSwingDeg * returnWave;
+          const retEase = easeInOutCubic(retProg);
+          const lightSway = Math.sin(Math.PI * retEase) * 2.5;
+          cam.rotZ = CONFIG.finalRotationDeg + (CONFIG.returnLightRotDeg - CONFIG.finalRotationDeg) * retEase + lightSway;
+        } else {
+          cam.rotZ = CONFIG.returnLightRotDeg;
         }
-        cam.rotZ = baseRotZ + endSwingRotZ;
+
         cam.tiltX = CONFIG.tiltDeg;
       }
 
@@ -1443,7 +1449,7 @@
       cam.lat = BACK_VIA_2_TARGET.lat;
       cam.lng = BACK_VIA_2_TARGET.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg;
+      cam.rotZ = CONFIG.returnLightRotDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.returnPosZ;
     });
@@ -1469,7 +1475,7 @@
       cam.lat = BACK_VIA_2_TARGET.lat;
       cam.lng = BACK_VIA_2_TARGET.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
-      cam.rotZ = CONFIG.finalRotationDeg;
+      cam.rotZ = CONFIG.returnLightRotDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.returnPosZ;
     });
