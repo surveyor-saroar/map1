@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 180° Continuous Rotation & 45° Tilt to Target</title>
+  <title>OpenStreetMap - 360° Rotation & 20s (10s + 10s) Target Animation</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -53,12 +53,12 @@
   <div class="top-bar">
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">মূল টার্গেট Z 17.5</button>
-    <button class="btn" id="replayBtn">আবার চালান (15s)</button>
+    <button class="btn" id="resetViewBtn">টার্গেট কোঅর্ডিনেট Z 17.5</button>
+    <button class="btn" id="replayBtn">আবার চালান (20s)</button>
     <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
   </div>
 
-  <div class="bottom-bar" id="statusText">180° Rotation ও 45° Tilt ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
+  <div class="bottom-bar" id="statusText">360° Rotation ও ২০ সেকেন্ড (১০s + ১০s) ম্যাপ অ্যানিমেশন প্রস্তুত হচ্ছে...</div>
 
   <div id="stage">
     <div id="mapWorld">
@@ -74,7 +74,7 @@
       return val;
     }
 
-    // ১ম কোঅর্ডিনেট (শুরু) ও ২য় মূল টার্গেট কোঅর্ডিনেট (শেষ)
+    // প্রথম কোঅর্ডিনেট ও টার্গেট কোঅর্ডিনেট
     const POINT_1 = {
       lat: dms(23, 24, 4.89, 'N'),
       lng: dms(90, 58, 11.76, 'E')
@@ -89,22 +89,24 @@
     const VIA_POINTS = [];
 
     const CONFIG = {
-      totalDurationSec: 15.0,    // ১৫ সেকেন্ডে পুরো অ্যানিমেশন শেষ হবে
-      panZoomDurationSec: 5.0,   // শেষ ৫ সেকেন্ডে স্মুথ প্যান-জুম হয়ে মূল টার্গেটে শেষ
+      firstPhaseSec: 10.0,       // প্রথম কোঅর্ডিনেটে ১০ সেকেন্ড
+      secondPhaseSec: 10.0,      // বাকি মুভমেন্ট ১০ সেকেন্ড (মোট ২০ সেকেন্ড)
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       thinLineColor: '#00bfa5',
       thinLineWidth: 2.2,
       minZoom: 4,
       maxZoom: 19,
-      // জেড পজিশন, ৪৫° টিল্ট ও ১৮০° নন-রিটার্ন রোটেশন সেটিংস
+      // জেড পজিশন, ৪৫° টিল্ট ও ৩৬০° রোটেশন সেটিংস
       startZoomZ: 10.0,
       midRiseZoomZ: 13.5,
       finalTargetZoomZ: 17.5,
       tiltDeg: 45,               // পুরো মুভমেন্টজুড়ে ৪৫ ডিগ্রি কাত হয়ে থাকবে
       maxTranslateZ: 210,
-      finalRotationDeg: -180     // শুরু থেকে শেষ পর্যন্ত ১৮০ ডিগ্রি ঘুরে দাঁড়াবে (ফেরত আসবে না)
+      finalRotationDeg: -360     // শুরু থেকে অ্যানিমেশন শেষ হওয়া পর্যন্ত পুরো ৩৬০ ডিগ্রি রোটেশন
     };
+
+    const TOTAL_DURATION_SEC = CONFIG.firstPhaseSec + CONFIG.secondPhaseSec; // 20.0s
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -121,7 +123,7 @@
       vw = Math.max(1, window.innerWidth);
       vh = Math.max(1, window.innerHeight);
 
-      // ১৮০° রোটেশন ও ৪৫° টিল্টে চারপাশ পুরোপুরি ঢেকে রাখতে ৩.৪x ওভারস্ক্যান
+      // ৩৬০° রোটেশন ও ৪৫° টিল্টে চারপাশ পুরোপুরি ঢেকে রাখতে ৩.৪x ওভারস্ক্যান
       const overscanSize = Math.ceil(Math.hypot(vw, vh) * 3.4);
       cw = overscanSize;
       ch = overscanSize;
@@ -402,7 +404,6 @@
     let trimRatio = 0;
 
     function applyCamera3DTransform() {
-      // পুরো মুভমেন্টজুড়ে 45° কাত ও 180° রোটেশনে চারপাশ ভরাট রাখার স্কেল
       const steadyScale = 1.65;
       mapWorld.style.transform =
         `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${steadyScale.toFixed(3)})`;
@@ -450,12 +451,12 @@
         geoCtx.restore();
       }
 
-      drawPin(POINT_1, '#00bfa5', '১ম কোঅর্ডিনেট', false);
-      drawPin(POINT_2, '#eab308', 'মূল টার্গেট কোঅর্ডিনেট', true);
+      drawPin(POINT_1, '#00bfa5', 'প্রথম কোঅর্ডিনেট', false);
+      drawPin(POINT_2, '#eab308', 'টার্গেট কোঅর্ডিনেট', true);
     }
 
     let elapsed = 0, lastTs = null;
-    let phaseLabel = '১ম কোঅর্ডিনেট → 180° টার্ন';
+    let phaseLabel = 'প্রথম কোঅর্ডিনেট (১০s)';
 
     function restart() {
       elapsed = 0;
@@ -475,40 +476,39 @@
       const dt = (ts - lastTs) / 1000;
       lastTs = ts;
 
-      elapsed = Math.min(CONFIG.totalDurationSec, elapsed + dt);
-      const totalEase = easeInOutCubic(elapsed / CONFIG.totalDurationSec);
-      const panZoomStartSec = CONFIG.totalDurationSec - CONFIG.panZoomDurationSec; // 10.0s
+      elapsed = Math.min(TOTAL_DURATION_SEC, elapsed + dt);
+      const totalEase = easeInOutCubic(elapsed / TOTAL_DURATION_SEC);
 
-      if (elapsed <= panZoomStartSec) {
-        // ধাপ ১ (0s - 10s): ১ম কোঅর্ডিনেট থেকে স্মুথ জুম-ইন
-        const mProg = elapsed / panZoomStartSec;
-        const mEase = easeInOutCubic(mProg);
+      if (elapsed <= CONFIG.firstPhaseSec) {
+        // ধাপ ১ (0s - 10s): প্রথম কোঅর্ডিনেটে ১০ সেকেন্ড স্মুথ জুম-ইন
+        const p1Prog = elapsed / CONFIG.firstPhaseSec;
+        const p1Ease = easeInOutCubic(p1Prog);
 
-        phaseLabel = '১ম কোঅর্ডিনেট (45° কাত ও 180° টার্ন)';
-        trimRatio = mEase * 0.35;
+        phaseLabel = 'প্রথম কোঅর্ডিনেট (১০s)';
+        trimRatio = p1Ease * 0.40;
 
         if (autoCameraActive) {
           cam.lat = POINT_1.lat;
           cam.lng = POINT_1.lng;
-          cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * mEase;
+          cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
         }
       } else {
-        // ধাপ ২ (10s - 15s / শেষ ৫ সেকেন্ড): স্মুথ প্যান-জুম হয়ে মূল টার্গেটে (Z 17.5) এসে দাঁড়ানো
-        const pProg = (elapsed - panZoomStartSec) / CONFIG.panZoomDurationSec; // 0 -> 1 (5s)
-        const pEase = easeInOutCubic(pProg);
+        // ধাপ ২ (10s - 20s): বাকি ১০ সেকেন্ড মুভমেন্ট করে টার্গেট কোঅর্ডিনেটে (Z 17.5) পৌঁছানো
+        const p2Prog = (elapsed - CONFIG.firstPhaseSec) / CONFIG.secondPhaseSec;
+        const p2Ease = easeInOutCubic(p2Prog);
 
-        phaseLabel = '৫s স্মুথ প্যান-জুম → মূল টার্গেট (Z 17.5)';
-        trimRatio = 0.35 + 0.65 * pEase;
+        phaseLabel = 'বাকি মুভমেন্ট → টার্গেট কোঅর্ডিনেট (১০s)';
+        trimRatio = 0.40 + 0.60 * p2Ease;
 
         if (autoCameraActive) {
-          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * pEase;
-          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * pEase;
-          cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * pEase;
+          cam.lat = POINT_1.lat + (POINT_2.lat - POINT_1.lat) * p2Ease;
+          cam.lng = POINT_1.lng + (POINT_2.lng - POINT_1.lng) * p2Ease;
+          cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
         }
       }
 
       if (autoCameraActive) {
-        // প্রথম থেকে শেষ পর্যন্ত 0° -> -180° রোটেশন (ফেরত আসবে না) এবং পুরো সময় 45° কাত
+        // প্রথম থেকে অ্যানিমেশন শেষ হওয়া পর্যন্ত পুরো ৩৬০° রোটেশন (0° -> -360°)
         cam.rotZ = CONFIG.finalRotationDeg * totalEase;
         cam.tiltX = CONFIG.tiltDeg;
         cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * totalEase);
@@ -516,9 +516,8 @@
 
       render();
 
-      const distNow = Math.round(totalMeters * trimRatio);
       statusText.textContent =
-        `সময়: ${elapsed.toFixed(1)}s / ${CONFIG.totalDurationSec.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Tilt: ${cam.tiltX.toFixed(0)}° | Rot: ${cam.rotZ.toFixed(1)}°`;
+        `সময়: ${elapsed.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(0)}s | ${phaseLabel} | Z: ${cam.zoom.toFixed(2)} | Rot: ${cam.rotZ.toFixed(1)}° / -360°`;
 
       requestAnimationFrame(loop);
     }
@@ -536,7 +535,7 @@
     });
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
-      elapsed = CONFIG.totalDurationSec;
+      elapsed = TOTAL_DURATION_SEC;
       trimRatio = 1;
       autoCameraActive = false;
       cam.lat = POINT_2.lat;
