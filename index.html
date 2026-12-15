@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Sequential Callouts & 0.4km Stepwise Isometric Tile Grid</title>
+  <title>OpenStreetMap - Sequential Callouts, 5x2 Transparent Tile Card & 0.4km Grid</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -87,6 +87,98 @@
       display: block;
     }
 
+    /* ১৫ সেকেন্ড পর টাইল জুম-ইন সহ ৫ কলাম × ২ সারির স্বচ্ছ কার্ড */
+    #calcGlassCard {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      z-index: 22;
+      width: min(94vw, 760px);
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(10px) saturate(135%);
+      -webkit-backdrop-filter: blur(10px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate3d(-50%, 18px, 0) scale(0.84);
+      transform-origin: center bottom;
+      will-change: transform, opacity;
+    }
+
+    .calc-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 7px;
+      padding: 0 2px;
+      text-shadow: 0 1px 2px rgba(15, 23, 42, 0.85);
+    }
+
+    .calc-card-badge {
+      background: rgba(250, 204, 21, 0.22);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .calc-grid-5x2 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .calc-col-head {
+      background: rgba(30, 41, 59, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 7px;
+      padding: 5px 6px;
+      text-align: center;
+      font-size: 10.2px;
+      font-weight: 700;
+      color: #e2e8f0;
+      line-height: 1.25;
+      text-shadow: 0 1px 2px rgba(15, 23, 42, 0.8);
+    }
+
+    .calc-tile-cell {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.25;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.9);
+      opacity: 0;
+      transform: scale(0.75);
+      will-change: transform, opacity;
+    }
+
+    .calc-tile-cell.row-1-highlight {
+      background: rgba(14, 116, 144, 0.26);
+      border-color: rgba(103, 232, 249, 0.42);
+    }
+
+    .calc-tile-cell.row-2-highlight {
+      background: rgba(126, 34, 206, 0.24);
+      border-color: rgba(216, 180, 254, 0.42);
+    }
+
+    .calc-tile-cell .accent-val {
+      color: #facc15;
+    }
+
     /* বাম কোণের নিচে ছোট টেলিমেট্রি কার্ড (১৫% বর্ধিত) */
     #miniTelemetry {
       position: fixed;
@@ -150,6 +242,35 @@
     </div>
     <div id="pinsLayer"></div>
     <canvas id="hudCanvas"></canvas>
+  </div>
+
+  <!-- ১৫ সেকেন্ড পর টাইল জুম-ইন স্বচ্ছ কার্ড (৫ কলাম × ২ সারি) -->
+  <div id="calcGlassCard">
+    <div class="calc-card-header">
+      <span>খালের পানি ধারণক্ষমতা ও দৈনিক কিউসিক হিসাব (প্রস্থ ১৫ মি. × গভীরতা ৩ মি.)</span>
+      <span class="calc-card-badge">৫ কলাম × ২ সারি</span>
+    </div>
+    <div class="calc-grid-5x2">
+      <div class="calc-col-head">খালের দৈর্ঘ্য</div>
+      <div class="calc-col-head">মোট পানি (m³)</div>
+      <div class="calc-col-head">মোট পানি (ft³)</div>
+      <div class="calc-col-head">২৪ ঘণ্টা পাম্প চললে</div>
+      <div class="calc-col-head">দৈনিক ৮ ঘণ্টা চললে</div>
+
+      <!-- সারি ১: ১ কিলোমিটার -->
+      <div class="calc-tile-cell row-1-highlight" data-tile-idx="0">১ কিলোমিটার</div>
+      <div class="calc-tile-cell row-1-highlight" data-tile-idx="1">45,000 m³</div>
+      <div class="calc-tile-cell row-1-highlight" data-tile-idx="2">15,89,160 ft³</div>
+      <div class="calc-tile-cell row-1-highlight" data-tile-idx="3"><span class="accent-val">১৮.৩৯ কিউসিক</span></div>
+      <div class="calc-tile-cell row-1-highlight" data-tile-idx="4"><span class="accent-val">৫৫.১৮ কিউসিক</span></div>
+
+      <!-- সারি ২: ০.৫ কিলোমিটার -->
+      <div class="calc-tile-cell row-2-highlight" data-tile-idx="5">০.৫ কিলোমিটার</div>
+      <div class="calc-tile-cell row-2-highlight" data-tile-idx="6">22,500 m³</div>
+      <div class="calc-tile-cell row-2-highlight" data-tile-idx="7">7,94,580 ft³</div>
+      <div class="calc-tile-cell row-2-highlight" data-tile-idx="8"><span class="accent-val">৯.২০ কিউসিক</span></div>
+      <div class="calc-tile-cell row-2-highlight" data-tile-idx="9"><span class="accent-val">২৭.৫৯ কিউসিক</span></div>
+    </div>
   </div>
 
   <div id="miniTelemetry">
@@ -256,6 +377,10 @@
       via4CalloutSec: 5.0,
       extraStepwiseSpreadSec: 18.0, // 37.0s থেকে 55.0s পর্যন্ত
 
+      // ১৫ সেকেন্ড পর স্বচ্ছ ৫×২ টাইল কার্ড জুম-ইন
+      calcCardStartSec: 15.0,
+      calcCardZoomDurSec: 1.6,
+
       // ১ম রোটেট (35.0s - 55.0s | 20.0s): -25.0° থেকে ঘুরে 25.0° পর্যন্ত গিয়ে আবার -25.0°-এ ফিরে আসবে
       rotOscStartSec: 35.0,
       rotOscEndSec: 55.0,
@@ -326,6 +451,9 @@
     const pinsLayer = document.getElementById('pinsLayer');
     const hudCanvas = document.getElementById('hudCanvas');
     const hudCtx = hudCanvas.getContext('2d');
+
+    const calcGlassCard = document.getElementById('calcGlassCard');
+    const calcTileCells = Array.from(document.querySelectorAll('.calc-tile-cell'));
 
     const telTime = document.getElementById('telTime');
     const telRemain = document.getElementById('telRemain');
@@ -549,6 +677,41 @@
 
     function easeOutQuart(t) {
       return 1 - Math.pow(1 - t, 4);
+    }
+
+    // ১৫ সেকেন্ড পর টাইল জুম-ইন অ্যানিমেশন আপডেট
+    function updateTransparentTileCard(elapsedSec) {
+      if (elapsedSec < CONFIG.calcCardStartSec) {
+        calcGlassCard.style.opacity = '0';
+        calcGlassCard.style.transform = 'translate3d(-50%, 18px, 0) scale(0.84)';
+        for (let i = 0; i < calcTileCells.length; i++) {
+          calcTileCells[i].style.opacity = '0';
+          calcTileCells[i].style.transform = 'scale(0.75)';
+        }
+        return;
+      }
+
+      const rawProg = Math.min(1, (elapsedSec - CONFIG.calcCardStartSec) / CONFIG.calcCardZoomDurSec);
+      const cardEase = easeOutQuart(rawProg);
+      const cardScale = 0.84 + 0.16 * cardEase;
+      const cardY = (1 - cardEase) * 18;
+
+      calcGlassCard.style.opacity = cardEase.toFixed(3);
+      calcGlassCard.style.transform = `translate3d(-50%, ${cardY.toFixed(1)}px, 0) scale(${cardScale.toFixed(3)})`;
+
+      // ১০টি টাইল সেলের ধাপে ধাপে জুম-ইন
+      for (let i = 0; i < calcTileCells.length; i++) {
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        const staggerStart = (col * 0.08) + (row * 0.14);
+        const cellDur = 0.45;
+        const cellRaw = Math.max(0, Math.min(1, (rawProg - staggerStart) / cellDur));
+        const cellEase = easeOutQuart(cellRaw);
+        const tileScale = 0.75 + 0.25 * cellEase;
+
+        calcTileCells[i].style.opacity = cellEase.toFixed(3);
+        calcTileCells[i].style.transform = `scale(${tileScale.toFixed(3)})`;
+      }
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
@@ -1607,6 +1770,7 @@
       cam.rotZ = CONFIG.initialRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.initialPosZ;
+      updateTransparentTileCard(0);
     }
 
     // 35.0s থেকে 55.0s সময়ের মধ্যে -25.0° থেকে ঘুরে 25.0° পর্যন্ত গিয়ে আবার -25.0°-এ ফিরে আসবে
@@ -1646,6 +1810,9 @@
       isReturningBack = trimState.isReturningBack;
       bufferReveal01 = trimState.bufferReveal01;
       currentRemainingMeters = trimState.remainingMeters;
+
+      // ১৫ সেকেন্ড পর ৫×২ স্বচ্ছ কার্ডের টাইল জুম-ইন আপডেট
+      updateTransparentTileCard(elapsed);
 
       const trimActiveProg = elapsed <= T_P1_END
         ? 0
@@ -1786,6 +1953,7 @@
       cam.rotZ = CONFIG.rotOscBaseDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.returnPosZ;
+      updateTransparentTileCard(TOTAL_DURATION_SEC);
     });
 
     restart();
