@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Dynamic Card Animations & Transitions (Every 7s)</title>
+  <title>OpenStreetMap - Thin Black Border & Expanded Yellow Badges</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -86,7 +86,7 @@
       bottom: 96px;
       z-index: 22;
       width: min(86vw, 360px);
-      height: 98px;
+      height: 102px;
       transform: translate3d(-50%, 0, 0);
       pointer-events: none;
       overflow: visible;
@@ -118,7 +118,7 @@
       background: transparent;
     }
 
-    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন হলুদ বর্ডার */
+    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন সলিড কালো বর্ডার */
     .formula-left-zone,
     .inner-mini-card {
       display: flex;
@@ -128,7 +128,7 @@
       padding: 11px 6px;
       border-radius: 8px;
       background: transparent;
-      border: 1px solid #facc15;
+      border: 1px solid #0f172a;
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
     }
@@ -145,17 +145,17 @@
       text-align: center;
     }
 
-    /* তিনটি কার্ডের উপরের টাইটেল — সলিড হলুদ কালার ব্যাকগ্রাউন্ডে (#facc15) */
+    /* তিনটি কার্ডের উপরের টাইটেল — হলুদ ব্যাকগ্রাউন্ড ৫০% বাড়ানো হয়েছে (#facc15) */
     .card-top-badge {
       display: inline-block;
       background: #facc15;
       color: #0f172a;
-      font-size: 8.6px;
+      font-size: 12.9px;
       font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 4px;
+      padding: 3px 9px;
+      border-radius: 6px;
       text-shadow: none;
-      line-height: 1.15;
+      line-height: 1.2;
       white-space: nowrap;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
     }
@@ -580,13 +580,6 @@
       return 1 - Math.pow(1 - t, 4);
     }
 
-    /*
-      নির্বাচিত অ্যানিমেশন ও ট্রানজিশন স্টাইল (প্রতি ৭ সেকেন্ড পরপর পরিবর্তন):
-      - ধাপ ০: Slide whip + T3. Clip-Path Reveal
-      - ধাপ ১: Zoom-In + T4. Slide & Push
-      - ধাপ ২: Skew Warp + T5. Scale / Dive-In
-      - ধাপ ৩: Pendulum Swing + T2. Blur Dissolve
-    */
     const STEP_FX_PRESETS = [
       { anim: 'slide-whip', trans: 'T3-clip-path' },
       { anim: 'zoom-in', trans: 'T4-slide-push' },
