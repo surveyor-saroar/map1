@@ -153,11 +153,11 @@
   </div>
 
   <div id="miniTelemetry">
-    <div class="telem-row"><span class="telem-key">সময়:</span><span class="telem-val" id="telTime">0.0s / 55.0s</span></div>
+    <div class="telem-row"><span class="telem-key">সময়:</span><span class="telem-val" id="telTime">0.0s / 52.0s</span></div>
     <div class="telem-row"><span class="telem-key">বাকী মোভমেন্ট:</span><span class="telem-val" id="telRemain">0.000 কিমিঃ</span></div>
     <div class="telem-row"><span class="telem-key">টার্গেট কোঅর্ডিনেট:</span><span class="telem-val" id="telCoord">23.401358, 90.969933</span></div>
-    <div class="telem-row"><span class="telem-key">জেড:</span><span class="telem-val" id="telZ">0.0</span></div>
-    <div class="telem-row"><span class="telem-key">রোটেসান:</span><span class="telem-val" id="telRot">0.0°</span></div>
+    <div class="telem-row"><span class="telem-key">জেড:</span><span class="telem-val" id="telZ">37.1</span></div>
+    <div class="telem-row"><span class="telem-key">রোটেসান:</span><span class="telem-val" id="telRot">-3.8°</span></div>
   </div>
 
   <script>
@@ -241,7 +241,8 @@
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
 
-    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলার বর্ডার লাইন';
+    // কারেকশন ১: "চান্দিনা উপজেলা বর্ডার লাইন"
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
     const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
     const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
@@ -251,10 +252,10 @@
       step1TrimSec: 5.0,
       point2HoldSec: 5.0,
       step2TrimSec: 7.0,
-      point3HoldSec: 5.0,
+      // কারেকশন ৩: পয়েন্ট ৩-এ ২ সেকেন্ড অবস্থান
+      point3HoldSec: 2.0,
       returnBackDurationSec: 8.0,
       via4CalloutSec: 5.0,
-      // অতিরিক্ত ১৫ সেকেন্ড ধরে শেষ পয়েন্ট -> ভায়া ৫ -> ভায়া ৪ রেখার দুপাশ বরাবর ধাপে ধাপে ০.৪ কিমি প্রসারিত হবে
       extraStepwiseSpreadSec: 15.0,
 
       // শেষ পয়েন্ট থেকে ভায়া ৫ ও ৪ রেখার দুপাশে 0.4 কিলোমিটার (400 মিটার) প্রশস্ত
@@ -266,6 +267,8 @@
       canalWhiteColor: '#ffffff',
       canalBlueFlowColor: '#1d4ed8',
       canalBlueWaveColor: '#60a5fa',
+      // কারেকশন ৪: মূল প্রবাহ বন্ধ হওয়ার পর সলিড ম্যাজেন্টা কালার
+      canalMagentaSolidColor: '#d946ef',
       canalBlueFlowWidth: 3.8,
       minZoom: 4,
       maxZoom: 19,
@@ -274,6 +277,9 @@
       finalTargetZoomZ: 17.5,
       endReturnZoomZ: 15.0,
       tiltDeg: 50,
+      // কারেকশন ২: প্রথম ০ থেকে ৫ সেকেন্ড পর্যন্ত জেড ৩৭.১ ও রোটেশন -৩.৮ ডিগ্রি বহাল থাকবে
+      initialPosZ: 37.1,
+      initialRotationDeg: -3.8,
       maxTranslateZ: 140,
       returnPosZ: 35,
       finalRotationDeg: -45,
@@ -295,13 +301,15 @@
     const T_P2_ARRIVE = T_P1_END + CONFIG.step1TrimSec;                           // 10.0s
     const T_P2_END = T_P2_ARRIVE + CONFIG.point2HoldSec;                          // 15.0s
     const T_P3_ARRIVE = T_P2_END + CONFIG.step2TrimSec;                           // 22.0s
-    const T_P3_END = T_P3_ARRIVE + CONFIG.point3HoldSec;                          // 27.0s
-    const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;                // 35.0s
-    const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;             // 40.0s
-    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec; // 55.0s
+    const T_P3_END = T_P3_ARRIVE + CONFIG.point3HoldSec;                          // 24.0s (পয়েন্ট ৩-এ ২ সেকেন্ড অবস্থান)
+    const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;                // 32.0s
+    const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;             // 37.0s
+    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec; // 52.0s
 
-    const C1_START = 2.0, C1_END = 7.0;
+    // কারেকশন ১: কলআউট ১ ২ সেকেন্ডের মধ্যে শো করে ৫ সেকেন্ড পর্যন্ত থাকবে, এরপর বন্ধ হয়ে যাবে
+    const C1_START = 0.4, C1_END = 5.0;
     const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
+    // কারেকশন ৩: কলআউট ৩ পয়েন্ট ৩-এ ২ সেকেন্ড থেকে শেষ হবে
     const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
     const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
 
@@ -549,6 +557,7 @@
           isStayingAtP1: true,
           isStayingAtP2: false,
           waterFlowActive: true,
+          isMagentaSolid: false,
           returnFlowPts: [],
           isReturningBack: false,
           bufferReveal01: 0
@@ -565,6 +574,7 @@
           isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: true,
+          isMagentaSolid: false,
           returnFlowPts: [],
           isReturningBack: false,
           bufferReveal01: 0
@@ -579,6 +589,7 @@
           isStayingAtP1: false,
           isStayingAtP2: true,
           waterFlowActive: true,
+          isMagentaSolid: false,
           returnFlowPts: [],
           isReturningBack: false,
           bufferReveal01: 0
@@ -601,12 +612,14 @@
           isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: true,
+          isMagentaSolid: false,
           returnFlowPts: [],
           isReturningBack: false,
           bufferReveal01: 0
         };
       }
 
+      // কারেকশন ৪: পয়েন্ট ৩-এ আগমনের সাথে সাথে মূল পানি প্রবাহ বন্ধ হয়ে সলিড ম্যাজেন্টা কালারে রূপান্তর হবে
       if (elapsedSec <= T_P3_END) {
         return {
           drawnPts: FULL_CANAL_PATH,
@@ -615,12 +628,14 @@
           isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: false,
+          isMagentaSolid: true,
           returnFlowPts: [],
           isReturningBack: false,
           bufferReveal01: 0
         };
       }
 
+      // কারেকশন ৩ ও ৫: ২ সেকেন্ড শেষ হলে ভায়া ৪-এর দিকে প্রত্যাবর্তন শুরু, ম্যাজেন্টা সলিডের উপর গাঢ় নীল রিটার্ন চলবে
       if (elapsedSec <= T_VIA4_ARRIVE) {
         const retElapsed = elapsedSec - T_P3_END;
         const rBack = CONFIG.returnBackDurationSec > 0 ? easeInOutCubic(retElapsed / CONFIG.returnBackDurationSec) : 1;
@@ -633,14 +648,13 @@
           isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: false,
+          isMagentaSolid: true,
           returnFlowPts: sampledBack.subPts,
           isReturningBack: true,
           bufferReveal01: 0
         };
       }
 
-      // ৪০.০ সেকেন্ডের পর অতিরিক্ত ১৫ সেকেন্ড (40.0s -> 55.0s) ধরে শেষ পয়েন্ট থেকে ভায়া ৫, ৪ রেখার দুপাশে
-      // ধাপে ধাপে ক্রমান্বয়ে প্রসারিত হয়ে ০.৪ কিমি পর্যন্ত ছড়াবে
       const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
       const stepwiseSpread01 = CONFIG.extraStepwiseSpreadSec > 0
         ? Math.max(0, Math.min(1, extraElapsed / CONFIG.extraStepwiseSpreadSec))
@@ -653,6 +667,7 @@
         isStayingAtP1: false,
         isStayingAtP2: false,
         waterFlowActive: false,
+        isMagentaSolid: true,
         returnFlowPts: returnBackMetrics.pts.slice(),
         isReturningBack: false,
         bufferReveal01: stepwiseSpread01
@@ -670,9 +685,9 @@
       lat: POINT_1.lat,
       lng: POINT_1.lng,
       zoom: CONFIG.startZoomZ,
-      rotZ: 0,
+      rotZ: CONFIG.initialRotationDeg,
       tiltX: CONFIG.tiltDeg,
-      posZ: 0
+      posZ: CONFIG.initialPosZ
     };
 
     let autoCameraActive = true;
@@ -961,11 +976,9 @@
       const midLatRad = (pts[0].lat * Math.PI) / 180;
       const metersPerPx = (156543.03392 * Math.cos(midLatRad)) / Math.pow(2, cam.zoom);
 
-      // পূর্ণ ০.৪ কিমি (৪০০ মিটার) প্রস্থের পিক্সেল মান
       const fullHalfWidthPx = CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx);
       if (fullHalfWidthPx < 3) return;
 
-      // পথ বরাবর ক্রমবর্ধমান দূরত্ব হিসাব (শেষ পয়েন্ট থেকে ভায়া ৫ হয়ে ভায়া ৪ পর্যন্ত)
       const cumDist = [0];
       for (let i = 1; i < scr.length; i++) {
         cumDist.push(cumDist[i - 1] + Math.hypot(scr[i].x - scr[i - 1].x, scr[i].y - scr[i - 1].y));
@@ -992,19 +1005,18 @@
         return { x: px, y: py, nx: -ty, ny: tx };
       };
 
-      // প্রতি পাশে ৭ ধাপ/সারি গোলাকার নীল টাইল (প্রতিটি ধাপ = ০.৪ কিমি / ৭ ≈ ৫৭.১ মিটার)
       const colsPerSide = 7;
       const cellWidthPx = fullHalfWidthPx / colsPerSide;
       const rowsAlongPath = Math.max(10, Math.min(24, Math.round(totalPxLen / Math.max(10, cellWidthPx * 1.15))));
 
       const tileBlueShades = [
-        { r: 11,  g: 99,  b: 168, a: 0.92 }, // ধাপ ১: গাঢ় নীল (#0b63a8)
-        { r: 34,  g: 132, b: 201, a: 0.80 }, // ধাপ ২: উজ্জ্বল মাঝারি নীল (#2284c9)
-        { r: 74,  g: 161, b: 221, a: 0.66 }, // ধাপ ৩: আকাশী নীল (#4aa1dd)
-        { r: 116, g: 187, b: 233, a: 0.52 }, // ধাপ ৪: হালকা নীল (#74bbe9)
-        { r: 156, g: 210, b: 242, a: 0.38 }, // ধাপ ৫: ফিকে আকাশী (#9cd2f2)
-        { r: 192, g: 228, b: 248, a: 0.25 }, // ধাপ ৬: অতি ফিকে নীল (#c0e4f8)
-        { r: 222, g: 241, b: 252, a: 0.14 }  // ধাপ ৭: ০.৪ কিমি সীমানা প্রান্ত (#def1fc)
+        { r: 11,  g: 99,  b: 168, a: 0.92 },
+        { r: 34,  g: 132, b: 201, a: 0.80 },
+        { r: 74,  g: 161, b: 221, a: 0.66 },
+        { r: 116, g: 187, b: 233, a: 0.52 },
+        { r: 156, g: 210, b: 242, a: 0.38 },
+        { r: 192, g: 228, b: 248, a: 0.25 },
+        { r: 222, g: 241, b: 252, a: 0.14 }
       ];
 
       geoCtx.save();
@@ -1018,21 +1030,18 @@
           const s0 = sampleAtDist(u0 * totalPxLen);
           const s1 = sampleAtDist(u1 * totalPxLen);
 
-          // দুই প্রান্তে ধাপযুক্ত (stepped) প্রান্তের দৈর্ঘ্য
           const edgeTaper = Math.sin(Math.PI * Math.pow(uMid, 0.85));
           const activeColsForRow = Math.max(2, Math.min(colsPerSide, Math.ceil(colsPerSide * (0.42 + 0.58 * edgeTaper))));
 
           for (let c = 0; c < activeColsForRow; c++) {
-            // অতিরিক্ত ১৫ সেকেন্ড জুড়ে ধাপে ধাপে ভেতরের সারি থেকে বাইরের সারি পর্যন্ত ক্রমান্বয়ে প্রসারণ
             const stepWindow = 1 / colsPerSide;
-            const stepStart = c * stepWindow * 0.82; // সামান্য ওভারল্যাপসহ ক্রমিক ধাপ
+            const stepStart = c * stepWindow * 0.82;
             const stepDuration = stepWindow * 1.35;
             const rawStepProg = Math.max(0, Math.min(1, (reveal01 - stepStart) / stepDuration));
             if (rawStepProg <= 0.005) continue;
 
             const stepEase = easeOutQuart(rawStepProg);
 
-            // প্রতিটি ধাপ খালের রেখা থেকে বাইরের দিকে ক্রমান্বয়ে প্রসারিত হয়ে নিজ অবস্থানে বসবে
             const dIn = c * cellWidthPx * stepEase;
             const dOut = (c + stepEase) * cellWidthPx;
 
@@ -1052,7 +1061,6 @@
 
       geoCtx.restore();
 
-      // HUD লেয়ারে ক্রমান্বয়ে প্রসারিত প্রশস্ততার লাইভ মান ("০.০০০ কিমি" -> "০.৪০০ কিমি")
       if (reveal01 > 0.08) {
         const midIdx = Math.floor(pts.length / 2);
         const pPrev = pts[Math.max(0, midIdx - 1)];
@@ -1191,7 +1199,7 @@
       hudCtx.restore();
     }
 
-    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, returnFlowPts, isReturningBack) {
+    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, isMagentaSolid, returnFlowPts) {
       if (pts.length >= 2) {
         const scr = pts.map((p) => toCanvas(p.lat, p.lng));
 
@@ -1203,9 +1211,10 @@
           }
         };
 
+        // কারেকশন ৪: মূল প্রবাহ বন্ধ হলে সলিড ম্যাজেন্টা কালারে রূপান্তর, অন্যথায় সাদা বেস
         geoCtx.save();
         geoCtx.setLineDash([]);
-        geoCtx.strokeStyle = CONFIG.canalWhiteColor;
+        geoCtx.strokeStyle = isMagentaSolid ? CONFIG.canalMagentaSolidColor : CONFIG.canalWhiteColor;
         geoCtx.lineWidth = CONFIG.canalWhiteWidth;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
@@ -1240,6 +1249,7 @@
         }
       }
 
+      // কারেকশন ৫: ম্যাজেন্টা সলিডের ওপর কেবল গাঢ় নীল রিটার্ন লাইন চলবে (সাদা কালার থাকবে না)
       if (returnFlowPts && returnFlowPts.length >= 2) {
         const retScr = returnFlowPts.map((p) => toCanvas(p.lat, p.lng));
         const traceReturnPath = () => {
@@ -1253,21 +1263,10 @@
         geoCtx.save();
         geoCtx.setLineDash([]);
         geoCtx.strokeStyle = '#0b63a8';
-        geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 0.6;
+        geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 1.0;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
-        geoCtx.globalAlpha = 0.94;
-        traceReturnPath();
-        geoCtx.stroke();
-        geoCtx.restore();
-
-        geoCtx.save();
-        geoCtx.strokeStyle = '#bae6fd';
-        geoCtx.lineWidth = 2.5;
-        geoCtx.lineCap = 'round';
-        geoCtx.lineJoin = 'round';
-        geoCtx.setLineDash([12, 9]);
-        geoCtx.lineDashOffset = isReturningBack ? -(timeSec * 52) : 0;
+        geoCtx.globalAlpha = 0.96;
         traceReturnPath();
         geoCtx.stroke();
         geoCtx.restore();
@@ -1463,6 +1462,7 @@
     let isStayingAtPoint1 = true;
     let isStayingAtPoint2 = false;
     let waterFlowActive = true;
+    let isMagentaSolid = false;
     let returnFlowPts = [];
     let isReturningBack = false;
     let bufferReveal01 = 0;
@@ -1506,8 +1506,8 @@
         drawnPathPts,
         currentElapsedSec,
         waterFlowActive,
-        returnFlowPts,
-        isReturningBack
+        isMagentaSolid,
+        returnFlowPts
       );
 
       updateLockedSvgPins();
@@ -1576,6 +1576,7 @@
       isStayingAtPoint1 = true;
       isStayingAtPoint2 = false;
       waterFlowActive = true;
+      isMagentaSolid = false;
       returnFlowPts = [];
       isReturningBack = false;
       bufferReveal01 = 0;
@@ -1593,9 +1594,9 @@
       cam.lat = POINT_1.lat;
       cam.lng = POINT_1.lng;
       cam.zoom = CONFIG.startZoomZ;
-      cam.rotZ = 0;
+      cam.rotZ = CONFIG.initialRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
-      cam.posZ = 0;
+      cam.posZ = CONFIG.initialPosZ;
     }
 
     function stepFrame(ts) {
@@ -1612,6 +1613,7 @@
       isStayingAtPoint1 = trimState.isStayingAtP1;
       isStayingAtPoint2 = trimState.isStayingAtP2;
       waterFlowActive = trimState.waterFlowActive;
+      isMagentaSolid = trimState.isMagentaSolid;
       returnFlowPts = trimState.returnFlowPts;
       isReturningBack = trimState.isReturningBack;
       bufferReveal01 = trimState.bufferReveal01;
@@ -1673,27 +1675,24 @@
           cam.zoom = CONFIG.endReturnZoomZ;
         }
 
-        if (elapsed <= T_P3_ARRIVE) {
-          cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase);
+        // কারেকশন ২: প্রথম 0 থেকে 5 সেকেন্ড পর্যন্ত জেড (posZ) 37.1 এবং রোটেশন (rotZ) -3.8° বহাল থাকবে
+        if (elapsed <= T_P1_END) {
+          cam.posZ = CONFIG.initialPosZ;
+          cam.rotZ = CONFIG.initialRotationDeg;
+        } else if (elapsed <= T_P3_ARRIVE) {
+          cam.posZ = CONFIG.initialPosZ * (1 - mainMoveEase) + CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase);
+          cam.rotZ = CONFIG.initialRotationDeg + (CONFIG.finalRotationDeg - CONFIG.initialRotationDeg) * mainMoveEase;
         } else if (elapsed <= T_P3_END) {
           cam.posZ = 0;
-        } else if (elapsed <= T_VIA4_ARRIVE) {
-          const retProg = (elapsed - T_P3_END) / CONFIG.returnBackDurationSec;
-          const retEase = easeInOutCubic(retProg);
-          cam.posZ = CONFIG.returnPosZ * retEase;
-        } else {
-          cam.posZ = CONFIG.returnPosZ;
-        }
-
-        const baseRotZ = CONFIG.finalRotationDeg * mainMoveEase;
-        if (elapsed <= T_P3_END) {
-          cam.rotZ = baseRotZ;
+          cam.rotZ = CONFIG.finalRotationDeg;
         } else if (elapsed <= T_VIA4_ARRIVE) {
           const retProg = (elapsed - T_P3_END) / CONFIG.returnBackDurationSec;
           const retEase = easeInOutCubic(retProg);
           const lightSway = Math.sin(Math.PI * retEase) * 2.5;
+          cam.posZ = CONFIG.returnPosZ * retEase;
           cam.rotZ = CONFIG.finalRotationDeg + (CONFIG.returnLightRotDeg - CONFIG.finalRotationDeg) * retEase + lightSway;
         } else {
+          cam.posZ = CONFIG.returnPosZ;
           cam.rotZ = CONFIG.returnLightRotDeg;
         }
 
@@ -1730,6 +1729,7 @@
       isStayingAtPoint1 = false;
       isStayingAtPoint2 = false;
       waterFlowActive = false;
+      isMagentaSolid = true;
       returnFlowPts = returnBackMetrics.pts.slice();
       isReturningBack = false;
       bufferReveal01 = 1;
@@ -1757,4 +1757,4 @@
     requestAnimationFrame(stepFrame);
   </script>
 </body>
-</html
+</html>
