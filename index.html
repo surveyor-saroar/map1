@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Clean Map Animation & Single Transparent Card</title>
+  <title>OpenStreetMap - Uniform Transparent Cards & 7s Duration</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -79,13 +79,13 @@
       display: block;
     }
 
-    /* মাঝ সেন্টারের নিচ থেকে ১ ইঞ্চি (96px) উপরে সেন্টার বরাবর ব্যাকগ্রাউন্ডবিহীন একটি কার্ড */
+    /* নিচ থেকে ১ ইঞ্চি (96px) উপরে সেন্টার পজিশন, বামে-ডানে ২৫% কম প্রস্থ (360px) */
     #calcGlassCard {
       position: fixed;
       left: 50%;
-      top: calc(50% - 96px);
+      bottom: 96px;
       z-index: 22;
-      width: min(90vw, 480px);
+      width: min(86vw, 360px);
       background: transparent !important;
       border: none !important;
       box-shadow: none !important;
@@ -94,8 +94,8 @@
       padding: 0;
       pointer-events: none;
       opacity: 0;
-      transform: translate3d(-50%, -50%, 0) scale(0.86);
-      transform-origin: center center;
+      transform: translate3d(-50%, 0, 0) scale(0.86);
+      transform-origin: center bottom;
       will-change: transform, opacity;
     }
 
@@ -103,90 +103,84 @@
       width: 100%;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
       align-items: stretch;
       background: transparent;
     }
 
-    .formula-left-zone {
-      grid-column: span 2;
+    /* বামের ও ডানের ৩টি কার্ডের একই স্বচ্ছ (transparent) ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও ২৫% বাড়ানো উচ্চতা */
+    .formula-left-zone,
+    .inner-mini-card {
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 4px;
-      padding: 6px 8px;
+      justify-content: space-between;
+      min-height: 92px;
+      padding: 11px 6px;
       border-radius: 8px;
       background: transparent;
-      border: 1px dashed rgba(15, 23, 42, 0.35);
+      border: 1px dashed rgba(15, 23, 42, 0.38);
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
     }
 
-    .formula-tag {
+    .formula-left-zone {
+      grid-column: span 2;
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .inner-mini-card {
+      grid-column: span 1;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* তিনটি কার্ডের উপরের টাইটেল ব্যাজ — ব্যাকগ্রাউন্ড কালার ২৫% কমানো (0.58 অপাসিটি) */
+    .card-top-badge {
       display: inline-block;
-      align-self: flex-start;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.58);
       color: #facc15;
-      font-size: 9px;
+      font-size: 8.6px;
       font-weight: 700;
-      padding: 1.5px 6px;
+      padding: 2px 5px;
       border-radius: 4px;
       text-shadow: none;
+      line-height: 1.15;
+      white-space: nowrap;
     }
 
     .formula-math-main {
-      font-size: 10.5px;
+      font-size: 9.8px;
       font-weight: 800;
       color: #0f172a;
       line-height: 1.25;
+      margin-top: 4px;
     }
 
     .formula-math-sub {
-      font-size: 9.2px;
+      font-size: 8.6px;
       font-weight: 700;
       color: #1e293b;
       line-height: 1.2;
     }
 
-    /* ডানের ২টি ছোট ইনার কার্ড — ২৫% অপাসিটি (0.25) */
-    .inner-mini-card {
-      grid-column: span 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      padding: 7px 6px;
-      border-radius: 9px;
-      background: rgba(15, 23, 42, 0.25);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-    }
-
-    .inner-mini-title {
-      font-size: 9px;
-      font-weight: 800;
-      color: #0f172a;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.92);
-      margin-bottom: 3px;
-      line-height: 1.15;
-    }
-
     .inner-mini-val {
-      font-size: 11.8px;
+      font-size: 11.2px;
       font-weight: 900;
-      color: #facc15;
-      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.95);
+      color: #0f172a;
+      background: rgba(250, 204, 21, 0.85);
+      padding: 2px 4px;
+      border-radius: 4px;
+      text-shadow: none;
       line-height: 1.15;
+      margin-top: 4px;
     }
 
     .inner-mini-sub {
-      font-size: 8.4px;
+      font-size: 8.2px;
       font-weight: 700;
       color: #0f172a;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
-      margin-top: 2px;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
     }
 
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -218,21 +212,21 @@
     <canvas id="hudCanvas"></canvas>
   </div>
 
-  <!-- মাঝ সেন্টারের নিচ থেকে ১ ইঞ্চি উপরে সেন্টার পজিশনে ব্যাকগ্রাউন্ডবিহীন একটি কার্ড -->
+  <!-- নিচ থেকে ১ ইঞ্চি উপরে সেন্টার বরাবর ৩টি একরকম স্বচ্ছ কার্ড (৭ সেকেন্ড স্থায়ী) -->
   <div id="calcGlassCard">
     <div class="single-card-grid">
       <div class="formula-left-zone">
-        <span class="formula-tag">সূত্র (১ কিমি)</span>
+        <span class="card-top-badge">সূত্র ১ কিলোমিটার</span>
         <div class="formula-math-main">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
         <div class="formula-math-sub">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
       </div>
       <div class="inner-mini-card">
-        <div class="inner-mini-title">২৪ ঘণ্টায়</div>
+        <span class="card-top-badge">২৪ ঘণ্টায়</span>
         <div class="inner-mini-val">১৮.৩৯ কিউসিক</div>
         <div class="inner-mini-sub">৮৬,৪০০ সে.</div>
       </div>
       <div class="inner-mini-card">
-        <div class="inner-mini-title">দৈনিক ৮ ঘণ্টায়</div>
+        <span class="card-top-badge">দৈনিক ৮ ঘণ্টায়</span>
         <div class="inner-mini-val">৫৫.১৮ কিউসিক</div>
         <div class="inner-mini-sub">২৮,৮০০ সে.</div>
       </div>
@@ -288,7 +282,7 @@
       extraStepwiseSpreadSec: 18.0,
 
       calcCardStartSec: 15.0,
-      calcCardDurationSec: 15.0,
+      calcCardDurationSec: 7.0,
 
       rotOscStartSec: 35.0,
       rotOscEndSec: 55.0,
@@ -553,19 +547,19 @@
 
       if (elapsedSec < startSec || elapsedSec > endSec) {
         calcGlassCard.style.opacity = '0';
-        calcGlassCard.style.transform = 'translate3d(-50%, -50%, 0) scale(0.86)';
+        calcGlassCard.style.transform = 'translate3d(-50%, 0, 0) scale(0.86)';
         return;
       }
 
       const localElapsed = elapsedSec - startSec;
-      const inProg = Math.min(1, localElapsed / 0.85);
-      const outProg = Math.min(1, (endSec - elapsedSec) / 0.65);
+      const inProg = Math.min(1, localElapsed / 0.75);
+      const outProg = Math.min(1, (endSec - elapsedSec) / 0.55);
       const visibilityEase = Math.min(easeOutQuart(inProg), outProg);
 
       const cardScale = 0.88 + 0.12 * visibilityEase;
 
       calcGlassCard.style.opacity = visibilityEase.toFixed(3);
-      calcGlassCard.style.transform = `translate3d(-50%, -50%, 0) scale(${cardScale.toFixed(3)})`;
+      calcGlassCard.style.transform = `translate3d(-50%, 0, 0) scale(${cardScale.toFixed(3)})`;
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
