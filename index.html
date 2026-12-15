@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Center-Locked Canal Trim, Return & Zoom 15</title>
+  <title>OpenStreetMap - Sequential Callouts & Center-Locked Canal Trim</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -241,9 +241,12 @@
 
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
-    const CALLOUT_1_TITLE = 'কাদুটি বাজার ব্রীজ';
-    const CALLOUT_2_TITLE_INITIAL = 'কাদুট-চাঁদসার মাঠ';
-    const CALLOUT_2_TITLE_FINAL = 'কাদুটি-চাঁদসার মাঠ';
+
+    // ৪টি ক্রমিক কলআউট শিরোনাম (কারেকশন অনুযায়ী শেষের কলআউটে 'কাদুট' এর স্থলে 'কাদুটি')
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলার বর্ডার লাইন';
+    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
+    const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
+    const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
 
     const CONFIG = {
       step1EndSec: 7.0,
@@ -522,6 +525,13 @@
     const totalCanalMeters = step1Meters + step2Meters;
     const returnBackMeters = returnBackMetrics.totalMeters;
 
+    // 3 সেকেন্ড পর চান্দিনা উপজেলার বর্ডার লাইনের পয়েন্ট ও দূরত্ব বের করা
+    const CALLOUT_1_SHOW_SEC = 3.0;
+    const CALLOUT_1_HIDE_SEC = 5.0; // ২ সেকেন্ড শো করবে (3s -> 5s)
+    const callout1Sample = sampleSegmentAtRatio(step1Metrics, CALLOUT_1_SHOW_SEC / CONFIG.step1EndSec);
+    const CALLOUT_1_PT = callout1Sample.headPt;
+    const CALLOUT_1_KM = callout1Sample.meters / 1000;
+
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
@@ -620,6 +630,14 @@
         returnFlowPts: returnBackMetrics.pts.slice(),
         isReturningBack: false
       };
+    }
+
+    // সময় উইন্ডো অনুযায়ী কলআউট ফেড-ইন ও ফেড-আউট হিসেব
+    function getWindowCalloutReveal(elapsedSec, startSec, endSec) {
+      if (elapsedSec < startSec || elapsedSec >= endSec) return 0;
+      const inProg = Math.min(1, (elapsedSec - startSec) / 0.45);
+      const outProg = Math.min(1, (endSec - elapsedSec) / 0.35);
+      return Math.min(inProg, outProg);
     }
 
     const cam = {
@@ -1155,13 +1173,18 @@
 
       const elbowX = 24;
       const elbowY = -42;
-      const horizLen = 104;
 
       hudCtx.save();
       hudCtx.translate(s.x, s.y);
       hudCtx.globalAlpha = p;
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
+
+      hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      const titleW = hudCtx.measureText(areaTitleText).width;
+      hudCtx.font = '700 11.5px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      const kmW = hudCtx.measureText(kmText).width;
+      const horizLen = Math.max(104, Math.max(titleW, kmW) + 12);
 
       const diagPart = Math.min(1, p / 0.30);
       const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
@@ -1222,9 +1245,13 @@
     let topBanner1Reveal = 0;
     let topBanner1Fade = 1;
     let topBanner2Reveal = 0;
+
+    // ৪টি ক্রমিক কলআউটের রিভিল ভেরিয়েবল
     let callout1Reveal = 0;
     let callout2Reveal = 0;
-    let callout2TitleText = CALLOUT_2_TITLE_INITIAL;
+    let callout3Reveal = 0;
+    let callout4Reveal = 0;
+
     let point2WaveAlpha = 0;
     let point3WaveAlpha = 0;
 
@@ -1302,8 +1329,17 @@
         drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, isReturningBack);
       }
 
-      drawPureLineCallout(POINT_2, CALLOUT_1_TITLE, step1Km, callout1Reveal);
-      drawPureLineCallout(POINT_3, callout2TitleText, totalKm, callout2Reveal);
+      // ১ম কলআউট: 3s পর চান্দিনা উপজেলার বর্ডার লাইনে ২ সেকেন্ড (3s -> 5s)
+      drawPureLineCallout(CALLOUT_1_PT, CALLOUT_1_TITLE, CALLOUT_1_KM, callout1Reveal);
+
+      // ২য় কলআউট: কাদুটি বাজার ব্রীজ ৩ সেকেন্ড (7s -> 10s), তখন ১ম কলআউট থাকবে না
+      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal);
+
+      // ৩য় কলআউট: একদম শেষের পয়েন্টে ৫ সেকেন্ড (27s -> 32s), তখন ২য় কলআউট থাকবে না, ৫ সেকেন্ড পর থাকবে না
+      drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
+
+      // ৪র্থ কলআউট: প্রত্যার্পণ শেষে দ্বিতীয় ভায়াতে (BACK_VIA_2_TARGET) পৌঁছালে শো করবে (40s -> 44s)
+      drawPureLineCallout(BACK_VIA_2_TARGET, CALLOUT_4_TITLE, totalKm, callout4Reveal);
 
       updateTelemetry(currentElapsedSec);
     }
@@ -1326,7 +1362,8 @@
       topBanner2Reveal = 0;
       callout1Reveal = 0;
       callout2Reveal = 0;
-      callout2TitleText = CALLOUT_2_TITLE_INITIAL;
+      callout3Reveal = 0;
+      callout4Reveal = 0;
       point2WaveAlpha = 0;
       point3WaveAlpha = 0;
       autoCameraActive = true;
@@ -1366,24 +1403,31 @@
       }
       topBanner2Reveal = elapsed >= 12.5 ? Math.min(1, (elapsed - 12.5) / 1.2) : 0;
 
+      // ১ম কলআউট: 3s পর ২ সেকেন্ড (3.0s থেকে 5.0s)
+      callout1Reveal = getWindowCalloutReveal(elapsed, CALLOUT_1_SHOW_SEC, CALLOUT_1_HIDE_SEC);
+
+      // ২য় কলআউট: কাদুটি বাজার ব্রীজ ৩ সেকেন্ড (7.0s থেকে 10.0s), তখন ১ম কলআউট থাকবে না
       if (elapsed >= CONFIG.step1EndSec) {
         point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.45);
-        callout1Reveal = Math.min(1, (elapsed - CONFIG.step1EndSec) / 1.0);
       } else {
         point2WaveAlpha = 0;
-        callout1Reveal = 0;
       }
+      callout2Reveal = getWindowCalloutReveal(elapsed, CONFIG.step1EndSec, CONFIG.step1EndSec + 3.0);
 
+      // ৩য় কলআউট: শেষের পয়েন্টে ৫ সেকেন্ড (27.0s থেকে 32.0s), ৫ সেকেন্ড পর কলআউটটি থাকবে না
       if (elapsed >= STEP2_END_SEC) {
         point3WaveAlpha = Math.min(1, (elapsed - STEP2_END_SEC) / 0.45);
-        callout2Reveal = Math.min(1, (elapsed - STEP2_END_SEC) / 1.0);
       } else {
         point3WaveAlpha = 0;
-        callout2Reveal = 0;
       }
+      callout3Reveal = getWindowCalloutReveal(elapsed, STEP2_END_SEC, RETURN_START_SEC);
 
-      // শেষ পয়েন্টে (প্রত্যার্পণ শেষ হওয়ার পর) কলআউটের উপরের 'কাদুট' এর স্থলে 'কাদুটি' বসবে
-      callout2TitleText = elapsed >= RETURN_END_SEC ? CALLOUT_2_TITLE_FINAL : CALLOUT_2_TITLE_INITIAL;
+      // ৪র্থ কলআউট: প্রত্যার্পণ শেষে দ্বিতীয় ভায়াতে (BACK_VIA_2_TARGET) পৌঁছালে শো করবে (40.0s থেকে)
+      if (elapsed >= RETURN_END_SEC) {
+        callout4Reveal = Math.min(1, (elapsed - RETURN_END_SEC) / 0.5);
+      } else {
+        callout4Reveal = 0;
+      }
 
       if (autoCameraActive) {
         cam.lat = currentHeadPt.lat;
@@ -1472,9 +1516,10 @@
       topBanner1Reveal = 1;
       topBanner1Fade = 0;
       topBanner2Reveal = 1;
-      callout1Reveal = 1;
-      callout2Reveal = 1;
-      callout2TitleText = CALLOUT_2_TITLE_FINAL;
+      callout1Reveal = 0;
+      callout2Reveal = 0;
+      callout3Reveal = 0;
+      callout4Reveal = 1;
       point2WaveAlpha = 1;
       point3WaveAlpha = 1;
       autoCameraActive = false;
