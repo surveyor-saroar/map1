@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>কাদুটি কালাখাল - আইসোমেট্রিক ০.২৫ কিমি গ্রিড ও সেচ গতিধারা</title>
+  <title>কাদুটি কালাখাল - OSM ০.২৫ কিমি গ্রিড ও সেচ গতিধারা</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -205,17 +205,14 @@
       via4CalloutSec: 5.0,
       irrigationShowcaseSec: 15.0,
 
+      // দুপাশে 0.25 কিলোমিটার (250 মিটার) আইসোমেট্রিক গ্রিড ও বাফার
       bufferHalfWidthMeters: 250,
 
-      gradientColorBands: [
-        { r: 56,  g: 189, b: 248, alpha: 0.44 },
-        { r: 250, g: 204, b: 21,  alpha: 0.42 },
-        { r: 232, g: 121, b: 249, alpha: 0.40 },
-        { r: 168, g: 85,  b: 247, alpha: 0.32 }
-      ],
+      // পূর্বের ন্যায় এক কালারে (আকাশী/সায়ান-নীল) বাফার ও গ্রিড
+      singleBufferColor: { r: 56, g: 189, b: 248, fillAlpha: 0.24, gridAlpha: 0.42 },
 
       tileSize: 256,
-      satelliteTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      // OpenStreetMap primary tile server
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 
       canalWhiteWidth: 11.5,
@@ -362,20 +359,18 @@
     function fetchMapTile(z, x, y) {
       const key = `${z}/${x}/${y}`;
       if (tileCache.has(key)) return tileCache.get(key);
-      const entry = { img: new Image(), loaded: false, failed: false, usingOsm: false };
+      const entry = { img: new Image(), loaded: false, failed: false };
       entry.img.crossOrigin = 'anonymous';
       entry.img.onload = () => {
         if (entry.img.naturalWidth > 0) entry.loaded = true;
       };
       entry.img.onerror = () => {
-        if (!entry.usingOsm) {
-          entry.usingOsm = true;
-          entry.img.src = CONFIG.osmTemplate.replace('{z}', z).replace('{x}', x).replace('{y}', y);
-        } else {
-          entry.failed = true;
-        }
+        entry.failed = true;
       };
-      entry.img.src = CONFIG.satelliteTemplate.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+      entry.img.src = CONFIG.osmTemplate
+        .replace('{z}', z)
+        .replace('{x}', x)
+        .replace('{y}', y);
       tileCache.set(key, entry);
       return entry;
     }
@@ -678,9 +673,9 @@
       const startX = cw / 2 - ((centerZ.x * factor) % stepPx);
       const startY = ch / 2 - ((centerZ.y * factor) % stepPx);
       osmCtx.save();
-      osmCtx.fillStyle = '#3f5a36';
+      osmCtx.fillStyle = '#e8efe6';
       osmCtx.fillRect(0, 0, cw, ch);
-      osmCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      osmCtx.strokeStyle = 'rgba(15, 23, 42, 0.06)';
       osmCtx.lineWidth = 1;
       for (let gx = startX; gx <= cw; gx += stepPx) {
         osmCtx.beginPath(); osmCtx.moveTo(gx, 0); osmCtx.lineTo(gx, ch); osmCtx.stroke();
@@ -758,7 +753,8 @@
       }
     }
 
-    function drawMultiColorIsometricBuffer(pts, reveal01, timeSec, showcase01) {
+    // পূর্বের ন্যায় এক কালারে ০.২৫ কিমি (২৫০ মিটার) আইসোমেট্রিক গ্রিড ও বাফার
+    function drawSingleColorIsometricBuffer(pts, reveal01) {
       if (!pts || pts.length < 2 || reveal01 <= 0.01) return;
 
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
@@ -776,68 +772,72 @@
         normals.push({ nx: -ty / len, ny: tx / len });
       }
 
-      const bands = CONFIG.gradientColorBands;
-      const bandCount = bands.length;
+      const leftPts = [], rightPts = [];
+      for (let i = 0; i < scr.length; i++) {
+        leftPts.push({ x: scr[i].x + normals[i].nx * maxHalfWidthPx, y: scr[i].y + normals[i].ny * maxHalfWidthPx });
+        rightPts.push({ x: scr[i].x - normals[i].nx * maxHalfWidthPx, y: scr[i].y - normals[i].ny * maxHalfWidthPx });
+      }
+
+      const { r, g, b, fillAlpha, gridAlpha } = CONFIG.singleBufferColor;
 
       geoCtx.save();
       geoCtx.lineJoin = 'round';
       geoCtx.lineCap = 'round';
 
-      for (let b = 0; b < bandCount; b++) {
-        const rInner = b / bandCount;
-        const rOuter = (b + 1) / bandCount;
-        const band = bands[b];
-        const pulse = showcase01 > 0 ? (0.88 + 0.12 * Math.sin(timeSec * 3.2 - b * 0.9)) : 1.0;
-        const bandAlpha = band.alpha * reveal01 * pulse;
+      // এক কালারের বাফার পলিগন
+      geoCtx.beginPath();
+      geoCtx.moveTo(leftPts[0].x, leftPts[0].y);
+      for (let i = 1; i < leftPts.length; i++) geoCtx.lineTo(leftPts[i].x, leftPts[i].y);
+      for (let i = rightPts.length - 1; i >= 0; i--) geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
+      geoCtx.closePath();
 
+      geoCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(fillAlpha * reveal01).toFixed(3)})`;
+      geoCtx.fill();
+
+      // বাইরের সীমানা রেখা
+      geoCtx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.75 * reveal01).toFixed(3)})`;
+      geoCtx.lineWidth = 1.6;
+      geoCtx.beginPath();
+      geoCtx.moveTo(leftPts[0].x, leftPts[0].y);
+      for (let i = 1; i < leftPts.length; i++) geoCtx.lineTo(leftPts[i].x, leftPts[i].y);
+      geoCtx.stroke();
+
+      geoCtx.beginPath();
+      geoCtx.moveTo(rightPts[0].x, rightPts[0].y);
+      for (let i = 1; i < rightPts.length; i++) geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
+      geoCtx.stroke();
+
+      // আইসোমেট্রিক গ্রিড লাইন (০.২৫ কিমি পর্যন্ত)
+      geoCtx.strokeStyle = `rgba(255, 255, 255, ${(gridAlpha * reveal01).toFixed(3)})`;
+      geoCtx.lineWidth = 1.0;
+
+      // লম্বালম্বি গ্রিড সাব-ডিভিশন
+      const subRatios = [0.25, 0.5, 0.75];
+      subRatios.forEach((sr) => {
         [1, -1].forEach((side) => {
-          const innerPts = [], outerPts = [];
+          geoCtx.beginPath();
           for (let i = 0; i < scr.length; i++) {
-            const dIn = maxHalfWidthPx * rInner * side;
-            const dOut = maxHalfWidthPx * rOuter * side;
-            innerPts.push({ x: scr[i].x + normals[i].nx * dIn, y: scr[i].y + normals[i].ny * dIn });
-            outerPts.push({ x: scr[i].x + normals[i].nx * dOut, y: scr[i].y + normals[i].ny * dOut });
+            const gx = scr[i].x + normals[i].nx * maxHalfWidthPx * sr * side;
+            const gy = scr[i].y + normals[i].ny * maxHalfWidthPx * sr * side;
+            if (i === 0) geoCtx.moveTo(gx, gy);
+            else geoCtx.lineTo(gx, gy);
           }
-
-          geoCtx.beginPath();
-          geoCtx.moveTo(innerPts[0].x, innerPts[0].y);
-          for (let i = 1; i < innerPts.length; i++) geoCtx.lineTo(innerPts[i].x, innerPts[i].y);
-          for (let i = outerPts.length - 1; i >= 0; i--) geoCtx.lineTo(outerPts[i].x, outerPts[i].y);
-          geoCtx.closePath();
-
-          geoCtx.fillStyle = `rgba(${band.r}, ${band.g}, ${band.b}, ${bandAlpha.toFixed(3)})`;
-          geoCtx.fill();
-
-          geoCtx.strokeStyle = `rgba(255, 255, 255, ${(0.52 * reveal01).toFixed(3)})`;
-          geoCtx.lineWidth = b === bandCount - 1 ? 1.5 : 1.0;
-          geoCtx.beginPath();
-          geoCtx.moveTo(outerPts[0].x, outerPts[0].y);
-          for (let i = 1; i < outerPts.length; i++) geoCtx.lineTo(outerPts[i].x, outerPts[i].y);
           geoCtx.stroke();
         });
-      }
+      });
 
-      geoCtx.strokeStyle = `rgba(255, 255, 255, ${(0.36 * reveal01).toFixed(3)})`;
-      geoCtx.lineWidth = 1.0;
+      // আড়াআড়ি গ্রিড লাইন
       const gridStep = Math.max(2, Math.floor(scr.length / 26));
       for (let i = 0; i < scr.length; i += gridStep) {
         geoCtx.beginPath();
-        geoCtx.moveTo(scr[i].x + normals[i].nx * maxHalfWidthPx, scr[i].y + normals[i].ny * maxHalfWidthPx);
-        geoCtx.lineTo(scr[i].x - normals[i].nx * maxHalfWidthPx, scr[i].y - normals[i].ny * maxHalfWidthPx);
+        geoCtx.moveTo(leftPts[i].x, leftPts[i].y);
+        geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
         geoCtx.stroke();
       }
 
-      [0, scr.length - 1].forEach((endIdx) => {
-        geoCtx.strokeStyle = `rgba(255, 255, 255, ${(0.72 * reveal01).toFixed(3)})`;
-        geoCtx.lineWidth = 1.6;
-        geoCtx.beginPath();
-        geoCtx.moveTo(scr[endIdx].x + normals[endIdx].nx * maxHalfWidthPx, scr[endIdx].y + normals[endIdx].ny * maxHalfWidthPx);
-        geoCtx.lineTo(scr[endIdx].x - normals[endIdx].nx * maxHalfWidthPx, scr[endIdx].y - normals[endIdx].ny * maxHalfWidthPx);
-        geoCtx.stroke();
-      });
-
       geoCtx.restore();
 
+      // দুপাশে "0.25 কিমি / 0.25 km" ডাইমেনশন মার্কার
       if (reveal01 > 0.4) {
         const midIdx = Math.floor(pts.length * 0.52);
         const pPrev = pts[Math.max(0, midIdx - 1)];
@@ -859,15 +859,15 @@
 
         hudCtx.save();
         hudCtx.globalAlpha = Math.min(1, (reveal01 - 0.4) / 0.6);
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        hudCtx.lineWidth = 1.5;
+        hudCtx.strokeStyle = 'rgba(15, 23, 42, 0.82)';
+        hudCtx.lineWidth = 1.6;
         hudCtx.beginPath();
         hudCtx.moveTo(sCenter.x, sCenter.y); hudCtx.lineTo(leftPt.x, leftPt.y);
         hudCtx.moveTo(sCenter.x, sCenter.y); hudCtx.lineTo(rightPt.x, rightPt.y);
         hudCtx.stroke();
 
         [leftPt, rightPt].forEach((ep, idxSide) => {
-          hudCtx.fillStyle = '#ffffff';
+          hudCtx.fillStyle = '#0284c7';
           hudCtx.beginPath(); hudCtx.arc(ep.x, ep.y, 3.2, 0, Math.PI * 2); hudCtx.fill();
 
           const tx = ep.x + (idxSide === 0 ? nx : -nx) * 14;
@@ -876,16 +876,16 @@
           hudCtx.font = '800 12px system-ui, -apple-system, sans-serif';
           hudCtx.textAlign = 'center';
           hudCtx.textBaseline = 'bottom';
-          hudCtx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+          hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
           hudCtx.lineWidth = 3.2;
           hudCtx.strokeText('0.25 কিমি', tx, ty);
-          hudCtx.fillStyle = '#ffffff';
+          hudCtx.fillStyle = '#0f172a';
           hudCtx.fillText('0.25 কিমি', tx, ty);
 
           hudCtx.font = '600 10px system-ui, -apple-system, sans-serif';
           hudCtx.textBaseline = 'top';
           hudCtx.strokeText('0.25 km', tx, ty + 2);
-          hudCtx.fillStyle = '#e2e8f0';
+          hudCtx.fillStyle = '#1e293b';
           hudCtx.fillText('0.25 km', tx, ty + 2);
         });
         hudCtx.restore();
@@ -1187,7 +1187,7 @@
       geoCtx.clearRect(0, 0, cw, ch);
 
       if (bufferReveal01 > 0.01) {
-        drawMultiColorIsometricBuffer(returnBackMetrics.pts, bufferReveal01, currentElapsedSec, irrigationShowcase01);
+        drawSingleColorIsometricBuffer(returnBackMetrics.pts, bufferReveal01);
       }
 
       drawCanalWithIrrigationFlow(
