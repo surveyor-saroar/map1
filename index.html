@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Sequential Callouts & Center-Locked Canal Trim</title>
+  <title>OpenStreetMap - Sequential Callouts & Isometric Buffer Graph</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -153,7 +153,7 @@
   </div>
 
   <div id="miniTelemetry">
-    <div class="telem-row"><span class="telem-key">সময়:</span><span class="telem-val" id="telTime">0.0s / 44.0s</span></div>
+    <div class="telem-row"><span class="telem-key">সময়:</span><span class="telem-val" id="telTime">0.0s / 43.0s</span></div>
     <div class="telem-row"><span class="telem-key">বাকী মোভমেন্ট:</span><span class="telem-val" id="telRemain">0.000 কিমিঃ</span></div>
     <div class="telem-row"><span class="telem-key">টার্গেট কোঅর্ডিনেট:</span><span class="telem-val" id="telCoord">23.401358, 90.969933</span></div>
     <div class="telem-row"><span class="telem-key">জেড:</span><span class="telem-val" id="telZ">0.0</span></div>
@@ -229,8 +229,8 @@
     const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
     const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
     const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
-    // শেষ পয়েন্টের পেছনের দুটি ভায়া কোঅর্ডিনেট (ভায়া ৫ -> ভায়া ৪)
-    const BACK_VIA_2_TARGET = { lat: ROUTE_NODES[5].lat, lng: ROUTE_NODES[5].lng };
+    // প্রত্যার্পণ ভায়া ৪ পর্যন্ত
+    const BACK_VIA_4_TARGET = { lat: ROUTE_NODES[5].lat, lng: ROUTE_NODES[5].lng };
 
     const LOCKED_PLACES = [
       { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
@@ -242,22 +242,33 @@
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
 
-    // ৪টি ক্রমিক কলআউট শিরোনাম (কারেকশন অনুযায়ী শেষের কলআউটে 'কাদুট' এর স্থলে 'কাদুটি')
+    // ৪টি ক্রমিক কলআউট শিরোনাম (পেছনের কোনো কলআউট আর কোথাও শো করবে না)
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলার বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
     const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
     const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
 
     const CONFIG = {
-      step1EndSec: 7.0,
-      point2StaySec: 5.0,
-      step2DurationSec: 15.0,
-      // প্রথম ট্রিম শেষ করার পর ৫ সেকেন্ড পানির প্রবাহ বন্ধ থাকবে
-      postTrimPauseSec: 5.0,
-      // পেছনের দুটি ভায়া কোঅর্ডিনেট দিকে প্রত্যার্পণ ও নতুন পানির প্রবাহের সময়
+      // ১. প্রথম ৫ সেকেন্ড প্রথম পয়েন্ট স্থির থাকবে (0s -> 5s)
+      point1HoldSec: 5.0,
+      // ২. ৫ সেকেন্ড পর দ্বিতীয় পয়েন্টে ট্রিম হবে ৫ সেকেন্ডের মধ্যে (5s -> 10s)
+      step1TrimSec: 5.0,
+      // ৩. দ্বিতীয় পয়েন্টে পৌঁছালে কলআউট ৫ সেকেন্ড পর্যন্ত স্থির থাকবে (10s -> 15s)
+      point2HoldSec: 5.0,
+      // ৪. ৫ সেকেন্ড পর আবার ট্রিম শুরু হবে তৃতীয় পয়েন্টে অর্থাৎ শেষ মাথায় ৭ সেকেন্ডে পৌঁছাবে (15s -> 22s)
+      step2TrimSec: 7.0,
+      // ৫. তৃতীয় পয়েন্টে পৌঁছানো মাত্রই কলআউট শো হবে ৫ সেকেন্ড পর্যন্ত (22s -> 27s)
+      point3HoldSec: 5.0,
+      // ৬. তারপর প্রত্যার্পণ করবে ভায়া ৪ পর্যন্ত (27s -> 35s)
       returnBackDurationSec: 8.0,
-      // শেষ হোল্ড
-      tailHoldSec: 4.0,
+      // ৭. ভায়া ৪-এ পৌঁছালে কলআউট শো করবে ৫ সেকেন্ড পর্যন্ত (35s -> 40s)
+      via4CalloutSec: 5.0,
+      // ৮. শেষে স্থির হোল্ড (40s -> 43s)
+      tailHoldSec: 3.0,
+
+      // দুপাশে 0.5 কিলোমিটার (500 মিটার) আইসোমেট্রিক বাফার গ্রাফ
+      bufferHalfWidthMeters: 500,
+
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       canalWhiteWidth: 8.5,
@@ -270,14 +281,11 @@
       startZoomZ: 14.5,
       midRiseZoomZ: 16.0,
       finalTargetZoomZ: 17.5,
-      // রিটার্ন জুম ১৫ রাখা হবে
       endReturnZoomZ: 15.0,
       tiltDeg: 50,
       maxTranslateZ: 140,
-      // প্রত্যার্পণের সময় ৩৫ জেড পজিশনে রাখা হবে
       returnPosZ: 35,
       finalRotationDeg: -45,
-      // প্রত্যার্পণের সময় হালকা রোটেসান (-51° পর্যন্ত হালকা অতিরিক্ত রোটেসান)
       returnLightRotDeg: -51,
       perspectivePx: 1400,
       steadyScale: 1.55,
@@ -292,11 +300,25 @@
       showNodeMarkers: false
     };
 
-    const STEP2_START_SEC = CONFIG.step1EndSec + CONFIG.point2StaySec;           // 12.0s
-    const STEP2_END_SEC = STEP2_START_SEC + CONFIG.step2DurationSec;            // 27.0s
-    const RETURN_START_SEC = STEP2_END_SEC + CONFIG.postTrimPauseSec;           // 32.0s (৫ সেকেন্ড পানির প্রবাহ বন্ধ)
-    const RETURN_END_SEC = RETURN_START_SEC + CONFIG.returnBackDurationSec;     // 40.0s (পেছনের দুটি ভায়া কোঅর্ডিনেট পর্যন্ত প্রত্যার্পণ)
-    const TOTAL_DURATION_SEC = RETURN_END_SEC + CONFIG.tailHoldSec;             // 44.0s
+    // সুনির্দিষ্ট টাইমলাইন মাইলস্টোন
+    const T_P1_END = CONFIG.point1HoldSec;                                 // 5.0s
+    const T_P2_ARRIVE = T_P1_END + CONFIG.step1TrimSec;                    // 10.0s
+    const T_P2_END = T_P2_ARRIVE + CONFIG.point2HoldSec;                   // 15.0s
+    const T_P3_ARRIVE = T_P2_END + CONFIG.step2TrimSec;                    // 22.0s
+    const T_P3_END = T_P3_ARRIVE + CONFIG.point3HoldSec;                   // 27.0s
+    const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;         // 35.0s
+    const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;      // 40.0s
+    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.tailHoldSec;    // 43.0s
+
+    // কলআউট সময় উইন্ডো (একটি চলাকালীন পেছনের কোনো কলআউট আর কোথাও শো করবে না)
+    // ১ম কলআউট: ০ সেকেন্ড থেকে ওয়েব শুরু হওয়ার ২ সেকেন্ড পর (2.0s) থেকে ৫ সেকেন্ড পর্যন্ত (7.0s)
+    const C1_START = 2.0, C1_END = 7.0;
+    // ২য় কলআউট: ১০ সেকেন্ডে দ্বিতীয় পয়েন্টে পৌঁছালে সাথে সাথে ৫ সেকেন্ড পর্যন্ত (10.0s -> 15.0s)
+    const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
+    // ৩য় কলআউট: ২২ সেকেন্ডে তৃতীয় পয়েন্টে পৌঁছানো মাত্রই ৫ সেকেন্ড পর্যন্ত (22.0s -> 27.0s)
+    const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
+    // ৪র্থ কলআউট: ৩৫ সেকেন্ডে ভায়া ৪-এ পৌঁছালে ৫ সেকেন্ড পর্যন্ত (35.0s -> 40.0s)
+    const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
 
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
@@ -507,11 +529,11 @@
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
 
-    // পেছনের দুটি ভায়া কোঅর্ডিনেট দিকে প্রত্যার্পণের পথ: পয়েন্ট 3 -> ভায়া 5 -> ভায়া 4
+    // প্রত্যার্পণের পথ: পয়েন্ট 3 -> ভায়া 5 -> ভায়া 4
     const returnBackControlNodes = [
       ROUTE_NODES[7], // point-3
-      ROUTE_NODES[6], // via-5 (পেছনের ১ম ভায়া কোঅর্ডিনেট)
-      ROUTE_NODES[5]  // via-4 (পেছনের ২য় ভায়া কোঅর্ডিনেট)
+      ROUTE_NODES[6], // via-5
+      ROUTE_NODES[5]  // via-4
     ];
     const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath(returnBackControlNodes, 18));
 
@@ -525,13 +547,6 @@
     const totalCanalMeters = step1Meters + step2Meters;
     const returnBackMeters = returnBackMetrics.totalMeters;
 
-    // 3 সেকেন্ড পর চান্দিনা উপজেলার বর্ডার লাইনের পয়েন্ট ও দূরত্ব বের করা
-    const CALLOUT_1_SHOW_SEC = 3.0;
-    const CALLOUT_1_HIDE_SEC = 5.0; // ২ সেকেন্ড শো করবে (3s -> 5s)
-    const callout1Sample = sampleSegmentAtRatio(step1Metrics, CALLOUT_1_SHOW_SEC / CONFIG.step1EndSec);
-    const CALLOUT_1_PT = callout1Sample.headPt;
-    const CALLOUT_1_KM = callout1Sample.meters / 1000;
-
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
@@ -541,38 +556,57 @@
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
-      // ধাপ ১: পয়েন্ট ১ থেকে পয়েন্ট ২ পর্যন্ত ট্রিম (0s -> 7s)
-      if (elapsedSec <= CONFIG.step1EndSec) {
-        const r1 = CONFIG.step1EndSec > 0 ? elapsedSec / CONFIG.step1EndSec : 1;
+      // ১. প্রথম ৫ সেকেন্ড প্রথম পয়েন্ট স্থির থাকবে (0s -> 5s)
+      if (elapsedSec <= T_P1_END) {
+        return {
+          drawnPts: [POINT_1],
+          currentPt: POINT_1,
+          remainingMeters: totalCanalMeters,
+          isStayingAtP1: true,
+          isStayingAtP2: false,
+          waterFlowActive: true,
+          returnFlowPts: [],
+          isReturningBack: false,
+          bufferReveal01: 0
+        };
+      }
+
+      // ২. ৫ সেকেন্ড পর দ্বিতীয় পয়েন্টে ট্রিম হবে ৫ সেকেন্ডের মধ্যে (5s -> 10s)
+      if (elapsedSec <= T_P2_ARRIVE) {
+        const r1 = CONFIG.step1TrimSec > 0 ? (elapsedSec - T_P1_END) / CONFIG.step1TrimSec : 1;
         const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
         return {
           drawnPts: sampled1.subPts,
           currentPt: sampled1.headPt,
           remainingMeters: totalCanalMeters - sampled1.meters,
+          isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: true,
           returnFlowPts: [],
-          isReturningBack: false
+          isReturningBack: false,
+          bufferReveal01: 0
         };
       }
 
-      // পয়েন্ট ২-এ বিরতি (7s -> 12s)
-      if (elapsedSec <= STEP2_START_SEC) {
+      // ৩. দ্বিতীয় পয়েন্টে পৌঁছালে কলআউট ৫ সেকেন্ড পর্যন্ত স্থির থাকবে (10s -> 15s)
+      if (elapsedSec <= T_P2_END) {
         return {
           drawnPts: step1Metrics.pts.slice(),
           currentPt: POINT_2,
           remainingMeters: totalCanalMeters - step1Meters,
+          isStayingAtP1: false,
           isStayingAtP2: true,
           waterFlowActive: true,
           returnFlowPts: [],
-          isReturningBack: false
+          isReturningBack: false,
+          bufferReveal01: 0
         };
       }
 
-      // ধাপ ২: পয়েন্ট ২ থেকে পয়েন্ট ৩ পর্যন্ত ট্রিম (12s -> 27s)
-      if (elapsedSec <= STEP2_END_SEC) {
-        const moveElapsed = elapsedSec - STEP2_START_SEC;
-        const r2 = CONFIG.step2DurationSec > 0 ? moveElapsed / CONFIG.step2DurationSec : 1;
+      // ৪. ৫ সেকেন্ড পর আবার ট্রিম শুরু হবে তৃতীয় পয়েন্টে অর্থাৎ শেষ মাথায় ৭ সেকেন্ডে পৌঁছাবে (15s -> 22s)
+      if (elapsedSec <= T_P3_ARRIVE) {
+        const moveElapsed = elapsedSec - T_P2_END;
+        const r2 = CONFIG.step2TrimSec > 0 ? moveElapsed / CONFIG.step2TrimSec : 1;
         const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
         const combinedPts = [
           ...step1Metrics.pts,
@@ -583,29 +617,36 @@
           drawnPts: combinedPts,
           currentPt: sampled2.headPt,
           remainingMeters: Math.max(0, totalCanalMeters - (step1Meters + sampled2.meters)),
+          isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: true,
           returnFlowPts: [],
-          isReturningBack: false
+          isReturningBack: false,
+          bufferReveal01: 0
         };
       }
 
-      // ধাপ ৩: প্রথম ট্রিম শেষ করার পর ৫ সেকেন্ড পানির প্রবাহ বন্ধ থাকবে (27s -> 32s)
-      if (elapsedSec <= RETURN_START_SEC) {
+      // ৫. তৃতীয় পয়েন্টে পৌঁছানো মাত্রই সেখানে কলআউট শো হবে ৫ সেকেন্ড পর্যন্ত (22s -> 27s)
+      // এবং পয়েন্ট ৩-এ পৌঁছানোর পর দুপাশে ০.৫ কিমি আইসোমেট্রিক বাফার গ্রাফ ফুটে উঠবে
+      if (elapsedSec <= T_P3_END) {
+        const p3HoldElapsed = elapsedSec - T_P3_ARRIVE;
+        const bufGrow = Math.min(1, p3HoldElapsed / 1.4);
         return {
           drawnPts: FULL_CANAL_PATH,
           currentPt: POINT_3,
           remainingMeters: returnBackMeters,
+          isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: false,
           returnFlowPts: [],
-          isReturningBack: false
+          isReturningBack: false,
+          bufferReveal01: easeOutQuart(bufGrow)
         };
       }
 
-      // ধাপ ৪: ৫ সেকেন্ড পর আবার প্রত্যার্পণ হবে পেছনের দুটি ভায়া কোঅর্ডিনেটের দিকে এবং নতুন করে পানির প্রবাহ শুরু হয়ে দুটি কোঅর্ডিনেট পর্যন্ত গিয়ে থামবে (32s -> 40s)
-      if (elapsedSec <= RETURN_END_SEC) {
-        const retElapsed = elapsedSec - RETURN_START_SEC;
+      // ৬. তারপর প্রত্যার্পণ করবে ভায়া ৪ পর্যন্ত (27s -> 35s)
+      if (elapsedSec <= T_VIA4_ARRIVE) {
+        const retElapsed = elapsedSec - T_P3_END;
         const rBack = CONFIG.returnBackDurationSec > 0 ? easeInOutCubic(retElapsed / CONFIG.returnBackDurationSec) : 1;
         const sampledBack = sampleSegmentAtRatio(returnBackMetrics, rBack);
 
@@ -613,30 +654,34 @@
           drawnPts: FULL_CANAL_PATH,
           currentPt: sampledBack.headPt,
           remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters),
+          isStayingAtP1: false,
           isStayingAtP2: false,
           waterFlowActive: false,
           returnFlowPts: sampledBack.subPts,
-          isReturningBack: true
+          isReturningBack: true,
+          bufferReveal01: 1
         };
       }
 
-      // ধাপ ৫: দুটি কোঅর্ডিনেট পর্যন্ত গিয়ে থেমে যাওয়া (40s -> 44s)
+      // ৭. ভায়া ৪-এ পৌঁছালে কলআউট শো করবে ৫ সেকেন্ড পর্যন্ত এবং স্থির থাকবে (35s -> 43s)
       return {
         drawnPts: FULL_CANAL_PATH,
-        currentPt: BACK_VIA_2_TARGET,
+        currentPt: BACK_VIA_4_TARGET,
         remainingMeters: 0,
+        isStayingAtP1: false,
         isStayingAtP2: false,
         waterFlowActive: false,
         returnFlowPts: returnBackMetrics.pts.slice(),
-        isReturningBack: false
+        isReturningBack: false,
+        bufferReveal01: 1
       };
     }
 
-    // সময় উইন্ডো অনুযায়ী কলআউট ফেড-ইন ও ফেড-আউট হিসেব
-    function getWindowCalloutReveal(elapsedSec, startSec, endSec) {
+    // একক উইন্ডো কলআউট কন্ট্রোল (পেছনের কোনো কলআউট আর কোথাও শো করবে না)
+    function getExclusiveCalloutReveal(elapsedSec, startSec, endSec) {
       if (elapsedSec < startSec || elapsedSec >= endSec) return 0;
-      const inProg = Math.min(1, (elapsedSec - startSec) / 0.45);
-      const outProg = Math.min(1, (endSec - elapsedSec) / 0.35);
+      const inProg = Math.min(1, (elapsedSec - startSec) / 0.35);
+      const outProg = Math.min(1, (endSec - elapsedSec) / 0.30);
       return Math.min(inProg, outProg);
     }
 
@@ -883,6 +928,164 @@
         const lockedX = Math.round(s.x + tipOffsetX);
         const lockedY = Math.round(s.y + tipOffsetY);
         el.style.transform = `translate3d(${lockedX}px, ${lockedY}px, 0px) rotate(0deg) scale(${pinScale})`;
+      }
+    }
+
+    // পয়েন্ট ৩ ও প্রত্যার্পন ভায়া ৪ পর্যন্ত দুপাশে ০.৫ কিমি (৫০০ মি.) আইসোমেট্রিক বাফার গ্রাফ (গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি কালি)
+    function drawIsometricBufferZone(pts, reveal01, timeSec) {
+      if (!pts || pts.length < 2 || reveal01 <= 0.01) return;
+
+      const scr = pts.map((p) => toCanvas(p.lat, p.lng));
+      const midLatRad = (pts[0].lat * Math.PI) / 180;
+      const metersPerPx = (156543.03392 * Math.cos(midLatRad)) / Math.pow(2, cam.zoom);
+      const halfWidthPx = (CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx)) * reveal01;
+
+      if (halfWidthPx < 2) return;
+
+      const leftEdge = [];
+      const rightEdge = [];
+
+      for (let i = 0; i < scr.length; i++) {
+        const prev = scr[Math.max(0, i - 1)];
+        const next = scr[Math.min(scr.length - 1, i + 1)];
+        let tx = next.x - prev.x;
+        let ty = next.y - prev.y;
+        const len = Math.hypot(tx, ty) || 1;
+        tx /= len;
+        ty /= len;
+
+        // লম্ব ভেক্টর (বাম ও ডান দুপাশে ০.৫ কিমি)
+        const nx = -ty;
+        const ny = tx;
+
+        leftEdge.push({
+          x: scr[i].x + nx * halfWidthPx,
+          y: scr[i].y + ny * halfWidthPx
+        });
+        rightEdge.push({
+          x: scr[i].x - nx * halfWidthPx,
+          y: scr[i].y - ny * halfWidthPx
+        });
+      }
+
+      // রিফারেন্স গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি ফিল: একাধিক সমকেন্দ্রিক স্তরে কেন্দ্র থেকে দুপাশে ০.৫ কিমি পর্যন্ত ফিকে হয়ে মিশে যাবে
+      const bandSteps = 14;
+      geoCtx.save();
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+
+      for (let b = bandSteps; b >= 1; b--) {
+        const frac = b / bandSteps;
+        const w = halfWidthPx * 2 * frac;
+        // কেন্দ্রের কাছে বেশি গাঢ় নীল-সায়ান ট্রান্সপারেন্ট ও বাইরের ০.৫ কিমি সীমানায় ধীরে ধীরে স্বচ্ছ (transparent)
+        const alpha = Math.pow(1 - frac, 1.45) * 0.22 * reveal01;
+        if (alpha <= 0.002) continue;
+
+        geoCtx.strokeStyle = `rgba(14, 165, 233, ${alpha.toFixed(4)})`;
+        geoCtx.lineWidth = w;
+        geoCtx.beginPath();
+        geoCtx.moveTo(scr[0].x, scr[0].y);
+        for (let i = 1; i < scr.length; i++) {
+          geoCtx.lineTo(scr[i].x, scr[i].y);
+        }
+        geoCtx.stroke();
+      }
+
+      // আইসোমেট্রিক গ্রিড ক্রস-লাইন ও দুপাশের ০.৫ কিমি বাউন্ডারি রেখা
+      geoCtx.globalAlpha = 0.65 * reveal01;
+      geoCtx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
+      geoCtx.lineWidth = 1.6;
+      geoCtx.setLineDash([8, 6]);
+
+      // বাম ০.৫ কিমি বাউন্ডারি
+      geoCtx.beginPath();
+      geoCtx.moveTo(leftEdge[0].x, leftEdge[0].y);
+      for (let i = 1; i < leftEdge.length; i++) {
+        geoCtx.lineTo(leftEdge[i].x, leftEdge[i].y);
+      }
+      geoCtx.stroke();
+
+      // ডান ০.৫ কিমি বাউন্ডারি
+      geoCtx.beginPath();
+      geoCtx.moveTo(rightEdge[0].x, rightEdge[0].y);
+      for (let i = 1; i < rightEdge.length; i++) {
+        geoCtx.lineTo(rightEdge[i].x, rightEdge[i].y);
+      }
+      geoCtx.stroke();
+
+      // আইসোমেট্রিক ট্রান্সভার্স রিব (খালের কেন্দ্র থেকে দুপাশে ০.৫ কিমি গ্রাফ মাপ)
+      geoCtx.setLineDash([]);
+      geoCtx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
+      geoCtx.lineWidth = 1.2;
+      const stepIdx = Math.max(2, Math.floor(scr.length / 10));
+      for (let i = 0; i < scr.length; i += stepIdx) {
+        geoCtx.beginPath();
+        geoCtx.moveTo(leftEdge[i].x, leftEdge[i].y);
+        geoCtx.lineTo(rightEdge[i].x, rightEdge[i].y);
+        geoCtx.stroke();
+      }
+
+      // দুপাশের প্রান্তে প্রান্তিক ক্যাপ রেখা
+      geoCtx.beginPath();
+      geoCtx.moveTo(leftEdge[0].x, leftEdge[0].y);
+      geoCtx.lineTo(rightEdge[0].x, rightEdge[0].y);
+      geoCtx.moveTo(leftEdge[leftEdge.length - 1].x, leftEdge[leftEdge.length - 1].y);
+      geoCtx.lineTo(rightEdge[rightEdge.length - 1].x, rightEdge[rightEdge.length - 1].y);
+      geoCtx.stroke();
+
+      geoCtx.restore();
+
+      // HUD লেয়ারে দুপাশের "0.5 কিমি" আইসোমেট্রিক ডাইমেনশন লেবেল
+      if (reveal01 > 0.35) {
+        const midIdx = Math.floor(pts.length / 2);
+        const pPrev = pts[Math.max(0, midIdx - 1)];
+        const pNext = pts[Math.min(pts.length - 1, midIdx + 1)];
+        const sCenter = projectLatLngToScreen(pts[midIdx].lat, pts[midIdx].lng);
+        const sPrev = projectLatLngToScreen(pPrev.lat, pPrev.lng);
+        const sNext = projectLatLngToScreen(pNext.lat, pNext.lng);
+
+        let dx = sNext.x - sPrev.x;
+        let dy = sNext.y - sPrev.y;
+        const dLen = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dLen;
+        const ny = dx / dLen;
+
+        // পয়েন্ট ৩ থেকে ০.৫ কিমি দূরে আনুমানিক স্ক্রিন অফসেট
+        const dLatDeg = (CONFIG.bufferHalfWidthMeters / 111320) * reveal01;
+        const sEdgeTest = projectLatLngToScreen(pts[midIdx].lat + dLatDeg, pts[midIdx].lng);
+        const scrHalfSpan = Math.max(36, Math.min(220, Math.hypot(sEdgeTest.x - sCenter.x, sEdgeTest.y - sCenter.y)));
+
+        const leftLabelPt = { x: sCenter.x + nx * scrHalfSpan, y: sCenter.y + ny * scrHalfSpan };
+        const rightLabelPt = { x: sCenter.x - nx * scrHalfSpan, y: sCenter.y - ny * scrHalfSpan };
+
+        hudCtx.save();
+        hudCtx.globalAlpha = Math.min(1, (reveal01 - 0.35) / 0.65);
+        hudCtx.strokeStyle = 'rgba(2, 132, 199, 0.85)';
+        hudCtx.lineWidth = 1.4;
+        hudCtx.setLineDash([4, 4]);
+        hudCtx.beginPath();
+        hudCtx.moveTo(leftLabelPt.x, leftLabelPt.y);
+        hudCtx.lineTo(rightLabelPt.x, rightLabelPt.y);
+        hudCtx.stroke();
+        hudCtx.setLineDash([]);
+
+        [leftLabelPt, rightLabelPt].forEach((lp) => {
+          hudCtx.fillStyle = '#0284c7';
+          hudCtx.beginPath();
+          hudCtx.arc(lp.x, lp.y, 3, 0, Math.PI * 2);
+          hudCtx.fill();
+
+          hudCtx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+          hudCtx.textAlign = 'center';
+          hudCtx.textBaseline = 'bottom';
+          hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+          hudCtx.lineWidth = 2.8;
+          hudCtx.strokeText('০.৫ কিমি', lp.x, lp.y - 4);
+          hudCtx.fillStyle = '#0369a1';
+          hudCtx.fillText('০.৫ কিমি', lp.x, lp.y - 4);
+        });
+
+        hudCtx.restore();
       }
     }
 
@@ -1237,16 +1440,17 @@
 
     let drawnPathPts = [];
     let currentHeadPt = POINT_1;
+    let isStayingAtPoint1 = true;
     let isStayingAtPoint2 = false;
     let waterFlowActive = true;
     let returnFlowPts = [];
     let isReturningBack = false;
+    let bufferReveal01 = 0;
     let currentRemainingMeters = totalCanalMeters;
     let topBanner1Reveal = 0;
     let topBanner1Fade = 1;
     let topBanner2Reveal = 0;
 
-    // ৪টি ক্রমিক কলআউটের রিভিল ভেরিয়েবল
     let callout1Reveal = 0;
     let callout2Reveal = 0;
     let callout3Reveal = 0;
@@ -1273,6 +1477,11 @@
       applyCamera3DTransform();
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
+
+      // পয়েন্ট ৩ ও প্রত্যার্পণ ভায়া ৪ পর্যন্ত দুপাশে ০.৫ কিমি আইসোমেট্রিক বাফার গ্রাফ (গ্রাডিয়েন্ট ট্রান্সপারেন্সি কালি)
+      if (bufferReveal01 > 0.01) {
+        drawIsometricBufferZone(returnBackMetrics.pts, bufferReveal01, currentElapsedSec);
+      }
 
       drawCanalWithSolidWhiteAndBlueFlow(
         drawnPathPts,
@@ -1315,7 +1524,8 @@
       const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      drawLockedPointWaveHUD(POINT_1, currentElapsedSec, 1, false);
+      // ০ সেকেন্ড থেকে প্রথম পয়েন্টে ওয়েভ চলমান থাকবে
+      drawLockedPointWaveHUD(POINT_1, currentElapsedSec, 1, isStayingAtPoint1);
 
       if (point2WaveAlpha > 0) {
         drawLockedPointWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isStayingAtPoint2);
@@ -1325,21 +1535,21 @@
         drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, false);
       }
 
-      if (currentHeadPt && !isStayingAtPoint2 && currentElapsedSec < RETURN_END_SEC) {
+      if (currentHeadPt && !isStayingAtPoint1 && !isStayingAtPoint2 && currentElapsedSec < T_VIA4_ARRIVE) {
         drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, isReturningBack);
       }
 
-      // ১ম কলআউট: 3s পর চান্দিনা উপজেলার বর্ডার লাইনে ২ সেকেন্ড (3s -> 5s)
-      drawPureLineCallout(CALLOUT_1_PT, CALLOUT_1_TITLE, CALLOUT_1_KM, callout1Reveal);
+      // ১ম কলআউট: ০ সেকেন্ড থেকে ওয়েব শুরু হওয়ার ২ সেকেন্ড পর (2s -> 7s) ৫ সেকেন্ড স্থির থাকবে
+      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, 0.0, callout1Reveal);
 
-      // ২য় কলআউট: কাদুটি বাজার ব্রীজ ৩ সেকেন্ড (7s -> 10s), তখন ১ম কলআউট থাকবে না
+      // ২য় কলআউট: ১০ সেকেন্ডে দ্বিতীয় পয়েন্টে পৌঁছালে সাথে সাথে শো হবে ৫ সেকেন্ড পর্যন্ত (10s -> 15s)
       drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal);
 
-      // ৩য় কলআউট: একদম শেষের পয়েন্টে ৫ সেকেন্ড (27s -> 32s), তখন ২য় কলআউট থাকবে না, ৫ সেকেন্ড পর থাকবে না
+      // ৩য় কলআউট: ২২ সেকেন্ডে তৃতীয় পয়েন্টে পৌঁছানো মাত্রই শো হবে ৫ সেকেন্ড পর্যন্ত (22s -> 27s)
       drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
 
-      // ৪র্থ কলআউট: প্রত্যার্পণ শেষে দ্বিতীয় ভায়াতে (BACK_VIA_2_TARGET) পৌঁছালে শো করবে (40s -> 44s)
-      drawPureLineCallout(BACK_VIA_2_TARGET, CALLOUT_4_TITLE, totalKm, callout4Reveal);
+      // ৪র্থ কলআউট: ৩৫ সেকেন্ডে ভায়া ৪-এ পৌঁছালে শো করবে ৫ সেকেন্ড পর্যন্ত (35s -> 40s)
+      drawPureLineCallout(BACK_VIA_4_TARGET, CALLOUT_4_TITLE, totalKm, callout4Reveal);
 
       updateTelemetry(currentElapsedSec);
     }
@@ -1350,12 +1560,14 @@
     function restart() {
       elapsed = 0;
       lastTs = performance.now();
-      drawnPathPts = [];
+      drawnPathPts = [POINT_1];
       currentHeadPt = POINT_1;
+      isStayingAtPoint1 = true;
       isStayingAtPoint2 = false;
       waterFlowActive = true;
       returnFlowPts = [];
       isReturningBack = false;
+      bufferReveal01 = 0;
       currentRemainingMeters = totalCanalMeters;
       topBanner1Reveal = 0;
       topBanner1Fade = 1;
@@ -1386,91 +1598,92 @@
       const trimState = evaluateCanalTrimAt(elapsed);
       drawnPathPts = trimState.drawnPts;
       currentHeadPt = trimState.currentPt;
+      isStayingAtPoint1 = trimState.isStayingAtP1;
       isStayingAtPoint2 = trimState.isStayingAtP2;
       waterFlowActive = trimState.waterFlowActive;
       returnFlowPts = trimState.returnFlowPts;
       isReturningBack = trimState.isReturningBack;
+      bufferReveal01 = trimState.bufferReveal01;
       currentRemainingMeters = trimState.remainingMeters;
 
-      const mainMoveProg = Math.min(1, elapsed / STEP2_END_SEC);
-      const mainMoveEase = easeInOutCubic(mainMoveProg);
+      // ট্রিম চলার অগ্রগতি (5s থেকে 22s পর্যন্ত মূল ট্রিম)
+      const trimActiveProg = elapsed <= T_P1_END
+        ? 0
+        : Math.min(1, (elapsed - T_P1_END) / (T_P3_ARRIVE - T_P1_END));
+      const mainMoveEase = easeInOutCubic(trimActiveProg);
 
-      topBanner1Reveal = elapsed >= 1.2 ? Math.min(1, (elapsed - 1.2) / 1.2) : 0;
-      if (elapsed <= 6.2) {
+      topBanner1Reveal = elapsed >= 0.8 ? Math.min(1, (elapsed - 0.8) / 1.2) : 0;
+      if (elapsed <= 9.2) {
         topBanner1Fade = 1;
       } else {
-        topBanner1Fade = Math.max(0, 1 - (elapsed - 6.2) / 0.6);
+        topBanner1Fade = Math.max(0, 1 - (elapsed - 9.2) / 0.6);
       }
-      topBanner2Reveal = elapsed >= 12.5 ? Math.min(1, (elapsed - 12.5) / 1.2) : 0;
+      topBanner2Reveal = elapsed >= 15.2 ? Math.min(1, (elapsed - 15.2) / 1.2) : 0;
 
-      // ১ম কলআউট: 3s পর ২ সেকেন্ড (3.0s থেকে 5.0s)
-      callout1Reveal = getWindowCalloutReveal(elapsed, CALLOUT_1_SHOW_SEC, CALLOUT_1_HIDE_SEC);
+      // ১ম কলআউট: ২ সেকেন্ড পর থেকে ৫ সেকেন্ড পর্যন্ত (2.0s -> 7.0s)
+      callout1Reveal = getExclusiveCalloutReveal(elapsed, C1_START, C1_END);
 
-      // ২য় কলআউট: কাদুটি বাজার ব্রীজ ৩ সেকেন্ড (7.0s থেকে 10.0s), তখন ১ম কলআউট থাকবে না
-      if (elapsed >= CONFIG.step1EndSec) {
-        point2WaveAlpha = Math.min(1, (elapsed - CONFIG.step1EndSec) / 0.45);
+      // ২য় কলআউট: ১০ সেকেন্ডে দ্বিতীয় পয়েন্টে পৌঁছালে সাথে সাথে ৫ সেকেন্ড পর্যন্ত (10.0s -> 15.0s)
+      if (elapsed >= T_P2_ARRIVE) {
+        point2WaveAlpha = Math.min(1, (elapsed - T_P2_ARRIVE) / 0.45);
       } else {
         point2WaveAlpha = 0;
       }
-      callout2Reveal = getWindowCalloutReveal(elapsed, CONFIG.step1EndSec, CONFIG.step1EndSec + 3.0);
+      callout2Reveal = getExclusiveCalloutReveal(elapsed, C2_START, C2_END);
 
-      // ৩য় কলআউট: শেষের পয়েন্টে ৫ সেকেন্ড (27.0s থেকে 32.0s), ৫ সেকেন্ড পর কলআউটটি থাকবে না
-      if (elapsed >= STEP2_END_SEC) {
-        point3WaveAlpha = Math.min(1, (elapsed - STEP2_END_SEC) / 0.45);
+      // ৩য় কলআউট: ২২ সেকেন্ডে তৃতীয় পয়েন্টে পৌঁছানো মাত্রই ৫ সেকেন্ড পর্যন্ত (22.0s -> 27.0s)
+      if (elapsed >= T_P3_ARRIVE) {
+        point3WaveAlpha = Math.min(1, (elapsed - T_P3_ARRIVE) / 0.45);
       } else {
         point3WaveAlpha = 0;
       }
-      callout3Reveal = getWindowCalloutReveal(elapsed, STEP2_END_SEC, RETURN_START_SEC);
+      callout3Reveal = getExclusiveCalloutReveal(elapsed, C3_START, C3_END);
 
-      // ৪র্থ কলআউট: প্রত্যার্পণ শেষে দ্বিতীয় ভায়াতে (BACK_VIA_2_TARGET) পৌঁছালে শো করবে (40.0s থেকে)
-      if (elapsed >= RETURN_END_SEC) {
-        callout4Reveal = Math.min(1, (elapsed - RETURN_END_SEC) / 0.5);
-      } else {
-        callout4Reveal = 0;
-      }
+      // ৪র্থ কলআউট: ৩৫ সেকেন্ডে ভায়া ৪-এ পৌঁছালে ৫ সেকেন্ড পর্যন্ত (35.0s -> 40.0s)
+      callout4Reveal = getExclusiveCalloutReveal(elapsed, C4_START, C4_END);
 
       if (autoCameraActive) {
         cam.lat = currentHeadPt.lat;
         cam.lng = currentHeadPt.lng;
 
-        if (elapsed <= CONFIG.step1EndSec) {
-          const p1Ease = easeInOutCubic(elapsed / CONFIG.step1EndSec);
+        if (elapsed <= T_P1_END) {
+          cam.zoom = CONFIG.startZoomZ;
+        } else if (elapsed <= T_P2_ARRIVE) {
+          const p1Ease = easeInOutCubic((elapsed - T_P1_END) / CONFIG.step1TrimSec);
           cam.zoom = CONFIG.startZoomZ + (CONFIG.midRiseZoomZ - CONFIG.startZoomZ) * p1Ease;
-        } else if (elapsed <= STEP2_START_SEC) {
+        } else if (elapsed <= T_P2_END) {
           cam.zoom = CONFIG.midRiseZoomZ;
-        } else if (elapsed <= STEP2_END_SEC) {
-          const p2Prog = (elapsed - STEP2_START_SEC) / CONFIG.step2DurationSec;
+        } else if (elapsed <= T_P3_ARRIVE) {
+          const p2Prog = (elapsed - T_P2_END) / CONFIG.step2TrimSec;
           const p2Ease = easeInOutCubic(p2Prog);
           cam.zoom = CONFIG.midRiseZoomZ + (CONFIG.finalTargetZoomZ - CONFIG.midRiseZoomZ) * p2Ease;
-        } else if (elapsed <= RETURN_START_SEC) {
+        } else if (elapsed <= T_P3_END) {
           cam.zoom = CONFIG.finalTargetZoomZ;
-        } else if (elapsed <= RETURN_END_SEC) {
-          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+        } else if (elapsed <= T_VIA4_ARRIVE) {
+          const retProg = (elapsed - T_P3_END) / CONFIG.returnBackDurationSec;
           const retEase = easeInOutCubic(retProg);
           cam.zoom = CONFIG.finalTargetZoomZ + (CONFIG.endReturnZoomZ - CONFIG.finalTargetZoomZ) * retEase;
         } else {
           cam.zoom = CONFIG.endReturnZoomZ;
         }
 
-        // জেড পজিশন: মূল ধাপে ওয়েভ, প্রত্যার্পণে ৩৫ জেড পজিশনে রেখে যাবে
-        if (elapsed <= STEP2_END_SEC) {
+        if (elapsed <= T_P3_ARRIVE) {
           cam.posZ = CONFIG.maxTranslateZ * Math.sin(Math.PI * mainMoveEase);
-        } else if (elapsed <= RETURN_START_SEC) {
+        } else if (elapsed <= T_P3_END) {
           cam.posZ = 0;
-        } else if (elapsed <= RETURN_END_SEC) {
-          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+        } else if (elapsed <= T_VIA4_ARRIVE) {
+          const retProg = (elapsed - T_P3_END) / CONFIG.returnBackDurationSec;
           const retEase = easeInOutCubic(retProg);
           cam.posZ = CONFIG.returnPosZ * retEase;
         } else {
           cam.posZ = CONFIG.returnPosZ;
         }
 
-        // রোটেসান: মূল ধাপে finalRotationDeg, প্রত্যার্পণের সময় হালকা রোটেসান (returnLightRotDeg)
         const baseRotZ = CONFIG.finalRotationDeg * mainMoveEase;
-        if (elapsed <= RETURN_START_SEC) {
+        if (elapsed <= T_P3_END) {
           cam.rotZ = baseRotZ;
-        } else if (elapsed <= RETURN_END_SEC) {
-          const retProg = (elapsed - RETURN_START_SEC) / CONFIG.returnBackDurationSec;
+        } else if (elapsed <= T_VIA4_ARRIVE) {
+          const retProg = (elapsed - T_P3_END) / CONFIG.returnBackDurationSec;
           const retEase = easeInOutCubic(retProg);
           const lightSway = Math.sin(Math.PI * retEase) * 2.5;
           cam.rotZ = CONFIG.finalRotationDeg + (CONFIG.returnLightRotDeg - CONFIG.finalRotationDeg) * retEase + lightSway;
@@ -1496,8 +1709,8 @@
     document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
     document.getElementById('resetViewBtn').addEventListener('click', () => {
       autoCameraActive = false;
-      cam.lat = BACK_VIA_2_TARGET.lat;
-      cam.lng = BACK_VIA_2_TARGET.lng;
+      cam.lat = BACK_VIA_4_TARGET.lat;
+      cam.lng = BACK_VIA_4_TARGET.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
       cam.rotZ = CONFIG.returnLightRotDeg;
       cam.tiltX = CONFIG.tiltDeg;
@@ -1507,11 +1720,13 @@
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
       drawnPathPts = FULL_CANAL_PATH;
-      currentHeadPt = BACK_VIA_2_TARGET;
+      currentHeadPt = BACK_VIA_4_TARGET;
+      isStayingAtPoint1 = false;
       isStayingAtPoint2 = false;
       waterFlowActive = false;
       returnFlowPts = returnBackMetrics.pts.slice();
       isReturningBack = false;
+      bufferReveal01 = 1;
       currentRemainingMeters = 0;
       topBanner1Reveal = 1;
       topBanner1Fade = 0;
@@ -1519,12 +1734,12 @@
       callout1Reveal = 0;
       callout2Reveal = 0;
       callout3Reveal = 0;
-      callout4Reveal = 1;
+      callout4Reveal = 0;
       point2WaveAlpha = 1;
       point3WaveAlpha = 1;
       autoCameraActive = false;
-      cam.lat = BACK_VIA_2_TARGET.lat;
-      cam.lng = BACK_VIA_2_TARGET.lng;
+      cam.lat = BACK_VIA_4_TARGET.lat;
+      cam.lng = BACK_VIA_4_TARGET.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
       cam.rotZ = CONFIG.returnLightRotDeg;
       cam.tiltX = CONFIG.tiltDeg;
