@@ -256,11 +256,11 @@
       via4CalloutSec: 5.0,
       extraStepwiseSpreadSec: 18.0, // 37.0s থেকে 55.0s পর্যন্ত
 
-      // 40-55 সেকেন্ডে 2 বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
-      rotOscStartSec: 40.0,
-      rotOscPeakDeg: 130.9,
-      // ১ম বার: 6.5s (40.0s - 46.5s), ২য় বার: 8.5s (46.5s - 55.0s) => মোট 15.0s
-      rotOscCycleDurations: [6.5, 8.5],
+      // ১ম রোটেট (35.0s - 55.0s | 20.0s): -25.0° থেকে ঘুরে 25.0° পর্যন্ত গিয়ে আবার -25.0°-এ ফিরে আসবে
+      rotOscStartSec: 35.0,
+      rotOscEndSec: 55.0,
+      rotOscBaseDeg: -25.0,
+      rotOscPeakDeg: 25.0,
 
       // 50-55 সেকেন্ডে শেষ পয়েন্ট (POINT_3) স্ক্রিনের সেন্টার পজিশনে থাকবে
       endCenterStartSec: 48.0,
@@ -1609,34 +1609,21 @@
       cam.posZ = CONFIG.initialPosZ;
     }
 
-    // 40.0s থেকে 55.0s সময়ের মধ্যে ২ বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
-    // ১ম বার: 6.5s (40.0s - 46.5s)
-    // ২য় বার: 8.5s (46.5s - 55.0s)
-    // এরপর 55.0s-এ -51.0° পজিশনে স্থির থাকবে
-    function computeTwoStepRotation(tSec) {
-      const baseRot = CONFIG.returnLightRotDeg; // -51.0°
-      const peakRot = CONFIG.rotOscPeakDeg;     // 130.9°
-      const oscElapsed = Math.max(0, tSec - CONFIG.rotOscStartSec);
+    // 35.0s থেকে 55.0s সময়ের মধ্যে -25.0° থেকে ঘুরে 25.0° পর্যন্ত গিয়ে আবার -25.0°-এ ফিরে আসবে
+    function computeSingleSweepRotation(tSec) {
+      const startDeg = CONFIG.rotOscBaseDeg; // -25.0°
+      const peakDeg = CONFIG.rotOscPeakDeg;  // 25.0°
+      const totalDur = Math.max(0.01, CONFIG.rotOscEndSec - CONFIG.rotOscStartSec); // 20.0s
+      const localTime = Math.max(0, Math.min(totalDur, tSec - CONFIG.rotOscStartSec));
+      const halfDur = totalDur * 0.5;
 
-      let accStart = 0;
-      for (let i = 0; i < CONFIG.rotOscCycleDurations.length; i++) {
-        const dur = CONFIG.rotOscCycleDurations[i];
-        if (oscElapsed <= accStart + dur) {
-          const localTime = oscElapsed - accStart;
-          const halfDur = dur * 0.5;
-          let u = 0;
-          if (localTime <= halfDur) {
-            u = easeInOutCubic(localTime / halfDur);
-          } else {
-            u = easeInOutCubic(1 - (localTime - halfDur) / halfDur);
-          }
-          return baseRot + (peakRot - baseRot) * u;
-        }
-        accStart += dur;
+      let u = 0;
+      if (localTime <= halfDur) {
+        u = easeInOutCubic(localTime / halfDur);
+      } else {
+        u = easeInOutCubic(1 - (localTime - halfDur) / halfDur);
       }
-
-      // ২ বার পূর্ণ হওয়ার পর 55.0s-এ মূল পজিশনে (-51.0°) স্থির
-      return baseRot;
+      return startDeg + (peakDeg - startDeg) * u;
     }
 
     function stepFrame(ts) {
@@ -1732,12 +1719,16 @@
           cam.posZ = CONFIG.returnPosZ * retEase;
           cam.rotZ = CONFIG.finalRotationDeg + (CONFIG.returnLightRotDeg - CONFIG.finalRotationDeg) * retEase + lightSway;
         } else if (elapsed < CONFIG.rotOscStartSec) {
+          // 32.0s - 35.0s: -51.0° থেকে মসৃণভাবে -25.0°-এ যাবে যাতে 35.0s-এ ঠিক -25.0° থেকে শুরু হয়
+          const preDur = Math.max(0.01, CONFIG.rotOscStartSec - T_VIA4_ARRIVE);
+          const preProg = Math.max(0, Math.min(1, (elapsed - T_VIA4_ARRIVE) / preDur));
+          const preEase = easeInOutCubic(preProg);
           cam.posZ = CONFIG.returnPosZ;
-          cam.rotZ = CONFIG.returnLightRotDeg;
+          cam.rotZ = CONFIG.returnLightRotDeg + (CONFIG.rotOscBaseDeg - CONFIG.returnLightRotDeg) * preEase;
         } else {
-          // 40.0s থেকে 55.0s পর্যন্ত ২ বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
+          // 35.0s - 55.0s: -25.0° থেকে ঘুরে 25.0° পর্যন্ত গিয়ে আবার -25.0°-এ ফিরে আসবে
           cam.posZ = CONFIG.returnPosZ;
-          cam.rotZ = computeTwoStepRotation(elapsed);
+          cam.rotZ = computeSingleSweepRotation(elapsed);
         }
 
         cam.tiltX = CONFIG.tiltDeg;
@@ -1761,7 +1752,7 @@
       cam.lat = POINT_3.lat;
       cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
-      cam.rotZ = CONFIG.returnLightRotDeg;
+      cam.rotZ = CONFIG.rotOscBaseDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.returnPosZ;
     });
@@ -1792,7 +1783,7 @@
       cam.lat = POINT_3.lat;
       cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.endReturnZoomZ;
-      cam.rotZ = CONFIG.returnLightRotDeg;
+      cam.rotZ = CONFIG.rotOscBaseDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.returnPosZ;
     });
