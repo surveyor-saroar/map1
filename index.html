@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>কাদুটি কালাখাল - OSM ০.২৫ কিমি গ্রিড ও সেচ গতিধারা</title>
+  <title>কাদুটি কালাখাল - OSM ০.২ কিমি ওয়েভ গ্রিড ও সেচ গতিধারা</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -203,16 +203,16 @@
       point3HoldSec: 5.0,
       returnBackDurationSec: 8.0,
       via4CalloutSec: 5.0,
-      irrigationShowcaseSec: 15.0,
+      irrigationShowcaseSec: 15.0, // ১৫ সেকেন্ড ওয়েভ গ্রিড ও ঘূর্ণায়মান অ্যারো এনিমেশন
 
-      // দুপাশে 0.25 কিলোমিটার (250 মিটার) আইসোমেট্রিক গ্রিড ও বাফার
-      bufferHalfWidthMeters: 250,
+      // দুপাশে ০.২ কিলোমিটার (২০০ মিটার) ওয়েভ আকৃতির আইসোমেট্রিক গ্রাফ
+      bufferHalfWidthMeters: 200,
 
-      // পূর্বের ন্যায় এক কালারে (আকাশী/সায়ান-নীল) বাফার ও গ্রিড
-      singleBufferColor: { r: 56, g: 189, b: 248, fillAlpha: 0.24, gridAlpha: 0.42 },
+      // এক কালারে (আকাশী-নীল) গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি বাফার ও গ্রিড
+      singleBufferColor: { r: 14, g: 165, b: 233 },
+      gradientTransparencyBands: [0.36, 0.25, 0.16, 0.08],
 
       tileSize: 256,
-      // OpenStreetMap primary tile server
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 
       canalWhiteWidth: 11.5,
@@ -753,8 +753,57 @@
       }
     }
 
-    // পূর্বের ন্যায় এক কালারে ০.২৫ কিমি (২৫০ মিটার) আইসোমেট্রিক গ্রিড ও বাফার
-    function drawSingleColorIsometricBuffer(pts, reveal01) {
+    // পলিলাইনের নির্দিষ্ট অনুপাতে অবস্থান ও কোণ নির্ণয় (ঘূর্ণায়মান অ্যারোর জন্য)
+    function samplePolylinePoint(polyPts, ratio01) {
+      if (polyPts.length < 2) return { x: 0, y: 0, angle: 0 };
+      const segLens = [];
+      let total = 0;
+      for (let i = 1; i < polyPts.length; i++) {
+        const len = Math.hypot(polyPts[i].x - polyPts[i - 1].x, polyPts[i].y - polyPts[i - 1].y);
+        segLens.push(len);
+        total += len;
+      }
+      if (total < 0.001) return { x: polyPts[0].x, y: polyPts[0].y, angle: 0 };
+      const target = (((ratio01 % 1) + 1) % 1) * total;
+      let acc = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        const l = segLens[i];
+        if (acc + l >= target || i === segLens.length - 1) {
+          const frac = l > 0 ? (target - acc) / l : 0;
+          const p0 = polyPts[i];
+          const p1 = polyPts[i + 1];
+          return {
+            x: p0.x + (p1.x - p0.x) * frac,
+            y: p0.y + (p1.y - p0.y) * frac,
+            angle: Math.atan2(p1.y - p0.y, p1.x - p0.x)
+          };
+        }
+        acc += l;
+      }
+      return { x: polyPts[0].x, y: polyPts[0].y, angle: 0 };
+    }
+
+    function drawSmallGridArrow(ctx, x, y, angle, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0369a1';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(5.8, 0);
+      ctx.lineTo(-3.8, -3.4);
+      ctx.lineTo(-2.0, 0);
+      ctx.lineTo(-3.8, 3.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ওয়েভ আকৃতির এক কালার গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি বাফার + আইসোমেট্রিক গ্রিড + ১৫ সেকেন্ড ঘূর্ণায়মান ছোট অ্যারো
+    function drawWaveIsometricBuffer(pts, reveal01, timeSec, showcase01) {
       if (!pts || pts.length < 2 || reveal01 <= 0.01) return;
 
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
@@ -772,72 +821,131 @@
         normals.push({ nx: -ty / len, ny: tx / len });
       }
 
-      const leftPts = [], rightPts = [];
-      for (let i = 0; i < scr.length; i++) {
-        leftPts.push({ x: scr[i].x + normals[i].nx * maxHalfWidthPx, y: scr[i].y + normals[i].ny * maxHalfWidthPx });
-        rightPts.push({ x: scr[i].x - normals[i].nx * maxHalfWidthPx, y: scr[i].y - normals[i].ny * maxHalfWidthPx });
-      }
+      // ওয়েভ আকৃতির প্রস্থ ফাংশন (দুপাশে সুন্দর তরঙ্গাকৃতি)
+      const getWaveDist = (idx, ratio01, side) => {
+        const u = idx / Math.max(1, scr.length - 1);
+        const wavePhase = u * Math.PI * 6 - timeSec * 1.6 + (side > 0 ? 0 : Math.PI * 0.6);
+        const waveFactor = 0.85 + 0.15 * Math.sin(wavePhase);
+        return maxHalfWidthPx * ratio01 * waveFactor * side;
+      };
 
-      const { r, g, b, fillAlpha, gridAlpha } = CONFIG.singleBufferColor;
+      const { r, g, b } = CONFIG.singleBufferColor;
+      const alphas = CONFIG.gradientTransparencyBands;
+      const bandCount = alphas.length;
 
       geoCtx.save();
       geoCtx.lineJoin = 'round';
       geoCtx.lineCap = 'round';
 
-      // এক কালারের বাফার পলিগন
-      geoCtx.beginPath();
-      geoCtx.moveTo(leftPts[0].x, leftPts[0].y);
-      for (let i = 1; i < leftPts.length; i++) geoCtx.lineTo(leftPts[i].x, leftPts[i].y);
-      for (let i = rightPts.length - 1; i >= 0; i--) geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
-      geoCtx.closePath();
+      // ১) এক কালারে গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি ওয়েভ ব্যান্ড (ভেতরে গাঢ়, বাইরে স্বচ্ছ)
+      for (let bIdx = 0; bIdx < bandCount; bIdx++) {
+        const rIn = bIdx / bandCount;
+        const rOut = (bIdx + 1) / bandCount;
+        const bandAlpha = alphas[bIdx] * reveal01;
 
-      geoCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(fillAlpha * reveal01).toFixed(3)})`;
-      geoCtx.fill();
-
-      // বাইরের সীমানা রেখা
-      geoCtx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.75 * reveal01).toFixed(3)})`;
-      geoCtx.lineWidth = 1.6;
-      geoCtx.beginPath();
-      geoCtx.moveTo(leftPts[0].x, leftPts[0].y);
-      for (let i = 1; i < leftPts.length; i++) geoCtx.lineTo(leftPts[i].x, leftPts[i].y);
-      geoCtx.stroke();
-
-      geoCtx.beginPath();
-      geoCtx.moveTo(rightPts[0].x, rightPts[0].y);
-      for (let i = 1; i < rightPts.length; i++) geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
-      geoCtx.stroke();
-
-      // আইসোমেট্রিক গ্রিড লাইন (০.২৫ কিমি পর্যন্ত)
-      geoCtx.strokeStyle = `rgba(255, 255, 255, ${(gridAlpha * reveal01).toFixed(3)})`;
-      geoCtx.lineWidth = 1.0;
-
-      // লম্বালম্বি গ্রিড সাব-ডিভিশন
-      const subRatios = [0.25, 0.5, 0.75];
-      subRatios.forEach((sr) => {
         [1, -1].forEach((side) => {
-          geoCtx.beginPath();
+          const innerPts = [], outerPts = [];
           for (let i = 0; i < scr.length; i++) {
-            const gx = scr[i].x + normals[i].nx * maxHalfWidthPx * sr * side;
-            const gy = scr[i].y + normals[i].ny * maxHalfWidthPx * sr * side;
-            if (i === 0) geoCtx.moveTo(gx, gy);
-            else geoCtx.lineTo(gx, gy);
+            const dIn = getWaveDist(i, rIn, side);
+            const dOut = getWaveDist(i, rOut, side);
+            innerPts.push({ x: scr[i].x + normals[i].nx * dIn, y: scr[i].y + normals[i].ny * dIn });
+            outerPts.push({ x: scr[i].x + normals[i].nx * dOut, y: scr[i].y + normals[i].ny * dOut });
           }
+
+          geoCtx.beginPath();
+          geoCtx.moveTo(innerPts[0].x, innerPts[0].y);
+          for (let i = 1; i < innerPts.length; i++) geoCtx.lineTo(innerPts[i].x, innerPts[i].y);
+          for (let i = outerPts.length - 1; i >= 0; i--) geoCtx.lineTo(outerPts[i].x, outerPts[i].y);
+          geoCtx.closePath();
+
+          geoCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${bandAlpha.toFixed(3)})`;
+          geoCtx.fill();
+
+          // ওয়েভ লম্বালম্বি গ্রিড লাইন
+          geoCtx.strokeStyle = bIdx === bandCount - 1
+            ? `rgba(${r}, ${g}, ${b}, ${(0.78 * reveal01).toFixed(3)})`
+            : `rgba(255, 255, 255, ${(0.45 * reveal01).toFixed(3)})`;
+          geoCtx.lineWidth = bIdx === bandCount - 1 ? 1.65 : 1.0;
+          geoCtx.beginPath();
+          geoCtx.moveTo(outerPts[0].x, outerPts[0].y);
+          for (let i = 1; i < outerPts.length; i++) geoCtx.lineTo(outerPts[i].x, outerPts[i].y);
           geoCtx.stroke();
         });
-      });
+      }
 
-      // আড়াআড়ি গ্রিড লাইন
+      // ২) আড়াআড়ি আইসোমেট্রিক গ্রিড লাইন (দুপাশের ওয়েভ প্রান্ত জুড়ে)
+      geoCtx.strokeStyle = `rgba(255, 255, 255, ${(0.42 * reveal01).toFixed(3)})`;
+      geoCtx.lineWidth = 1.0;
       const gridStep = Math.max(2, Math.floor(scr.length / 26));
       for (let i = 0; i < scr.length; i += gridStep) {
+        const dL = getWaveDist(i, 1.0, 1);
+        const dR = getWaveDist(i, 1.0, -1);
         geoCtx.beginPath();
-        geoCtx.moveTo(leftPts[i].x, leftPts[i].y);
-        geoCtx.lineTo(rightPts[i].x, rightPts[i].y);
+        geoCtx.moveTo(scr[i].x + normals[i].nx * dL, scr[i].y + normals[i].ny * dL);
+        geoCtx.lineTo(scr[i].x + normals[i].nx * dR, scr[i].y + normals[i].ny * dR);
         geoCtx.stroke();
+      }
+
+      // দুই প্রান্তের সীমানা রেখা
+      [0, scr.length - 1].forEach((endIdx) => {
+        const dL = getWaveDist(endIdx, 1.0, 1);
+        const dR = getWaveDist(endIdx, 1.0, -1);
+        geoCtx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.75 * reveal01).toFixed(3)})`;
+        geoCtx.lineWidth = 1.5;
+        geoCtx.beginPath();
+        geoCtx.moveTo(scr[endIdx].x + normals[endIdx].nx * dL, scr[endIdx].y + normals[endIdx].ny * dL);
+        geoCtx.lineTo(scr[endIdx].x + normals[endIdx].nx * dR, scr[endIdx].y + normals[endIdx].ny * dR);
+        geoCtx.stroke();
+      });
+
+      // ৩) দুপাশের ওয়েভের গ্রিড লাইন জুড়ে ছোট ছোট অ্যারো ঘুরবে (১৫ সেকেন্ডের এনিমেশন)
+      if (showcase01 > 0) {
+        const arrowFade = Math.min(1, showcase01 / 0.06) * Math.min(1, (1 - showcase01) / 0.04 + 0.35);
+        const arrowAlpha = Math.max(0.4, Math.min(1, arrowFade));
+
+        [1, -1].forEach((side) => {
+          // ক্লোজড লুপ: ভেতরের ওয়েভ গ্রিড লাইন (0.28) ধরে এগিয়ে -> প্রান্তে ঘুরে -> বাইরের ওয়েভ গ্রিড লাইন (0.94) ধরে ফিরে আসবে
+          const loopPts = [];
+          for (let i = 0; i < scr.length; i++) {
+            const dIn = getWaveDist(i, 0.28, side);
+            loopPts.push({ x: scr[i].x + normals[i].nx * dIn, y: scr[i].y + normals[i].ny * dIn });
+          }
+          for (let i = scr.length - 1; i >= 0; i--) {
+            const dOut = getWaveDist(i, 0.94, side);
+            loopPts.push({ x: scr[i].x + normals[i].nx * dOut, y: scr[i].y + normals[i].ny * dOut });
+          }
+          loopPts.push(loopPts[0]);
+
+          const loopArrowCount = 10;
+          const speedCycle = timeSec * 0.14;
+          for (let a = 0; a < loopArrowCount; a++) {
+            const frac = side > 0
+              ? (a / loopArrowCount + speedCycle) % 1
+              : (1 - ((a / loopArrowCount + speedCycle) % 1));
+            const sample = samplePolylinePoint(loopPts, frac);
+            const finalAngle = side > 0 ? sample.angle : sample.angle + Math.PI;
+            drawSmallGridArrow(geoCtx, sample.x, sample.y, finalAngle, arrowAlpha);
+          }
+
+          // মাঝের ওয়েভ গ্রিড লাইন (0.62) জুড়েও ছোট অ্যারো চলমান থাকবে
+          const midWavePts = [];
+          for (let i = 0; i < scr.length; i++) {
+            const dMid = getWaveDist(i, 0.62, side);
+            midWavePts.push({ x: scr[i].x + normals[i].nx * dMid, y: scr[i].y + normals[i].ny * dMid });
+          }
+          const midArrowCount = 5;
+          const midCycle = (timeSec * 0.22) % 1;
+          for (let m = 0; m < midArrowCount; m++) {
+            const frac = (m / midArrowCount + midCycle) % 1;
+            const sample = samplePolylinePoint(midWavePts, frac);
+            drawSmallGridArrow(geoCtx, sample.x, sample.y, sample.angle, arrowAlpha * 0.9);
+          }
+        });
       }
 
       geoCtx.restore();
 
-      // দুপাশে "0.25 কিমি / 0.25 km" ডাইমেনশন মার্কার
+      // ৪) দুপাশে "0.2 কিমি / 0.2 km" লেবেল ও ডাইমেনশন লাইন
       if (reveal01 > 0.4) {
         const midIdx = Math.floor(pts.length * 0.52);
         const pPrev = pts[Math.max(0, midIdx - 1)];
@@ -852,7 +960,7 @@
 
         const dLatDeg = (CONFIG.bufferHalfWidthMeters / 111320) * reveal01;
         const sEdgeTest = projectLatLngToScreen(pts[midIdx].lat + dLatDeg, pts[midIdx].lng);
-        const scrHalfSpan = Math.max(44, Math.min(185, Math.hypot(sEdgeTest.x - sCenter.x, sEdgeTest.y - sCenter.y)));
+        const scrHalfSpan = Math.max(40, Math.min(165, Math.hypot(sEdgeTest.x - sCenter.x, sEdgeTest.y - sCenter.y)));
 
         const leftPt = { x: sCenter.x + nx * scrHalfSpan, y: sCenter.y + ny * scrHalfSpan };
         const rightPt = { x: sCenter.x - nx * scrHalfSpan, y: sCenter.y - ny * scrHalfSpan };
@@ -878,15 +986,15 @@
           hudCtx.textBaseline = 'bottom';
           hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
           hudCtx.lineWidth = 3.2;
-          hudCtx.strokeText('0.25 কিমি', tx, ty);
+          hudCtx.strokeText('0.2 কিমি', tx, ty);
           hudCtx.fillStyle = '#0f172a';
-          hudCtx.fillText('0.25 কিমি', tx, ty);
+          hudCtx.fillText('0.2 কিমি', tx, ty);
 
           hudCtx.font = '600 10px system-ui, -apple-system, sans-serif';
           hudCtx.textBaseline = 'top';
-          hudCtx.strokeText('0.25 km', tx, ty + 2);
+          hudCtx.strokeText('0.2 km', tx, ty + 2);
           hudCtx.fillStyle = '#1e293b';
-          hudCtx.fillText('0.25 km', tx, ty + 2);
+          hudCtx.fillText('0.2 km', tx, ty + 2);
         });
         hudCtx.restore();
       }
@@ -1187,7 +1295,7 @@
       geoCtx.clearRect(0, 0, cw, ch);
 
       if (bufferReveal01 > 0.01) {
-        drawSingleColorIsometricBuffer(returnBackMetrics.pts, bufferReveal01);
+        drawWaveIsometricBuffer(returnBackMetrics.pts, bufferReveal01, currentElapsedSec, irrigationShowcase01);
       }
 
       drawCanalWithIrrigationFlow(
@@ -1339,12 +1447,12 @@
     });
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
-      elapsed = TOTAL_DURATION_SEC;
+      elapsed = T_VIA4_CALLOUT_END + 0.1;
       drawnPathPts = FULL_CANAL_PATH;
       currentHeadPt = BACK_VIA_4_TARGET;
       isStayingAtPoint1 = false; isStayingAtPoint2 = false; waterFlowActive = true;
       returnFlowPts = returnBackMetrics.pts.slice(); isReturningBack = false;
-      bufferReveal01 = 1; irrigationShowcase01 = 1; currentRemainingMeters = 0;
+      bufferReveal01 = 1; irrigationShowcase01 = 0.01; currentRemainingMeters = 0;
       topBanner1Reveal = 1; topBanner1Fade = 1; topBanner2Reveal = 1;
       callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0; callout4Reveal = 0;
       point2WaveAlpha = 1; point3WaveAlpha = 1;
