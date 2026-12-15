@@ -256,11 +256,11 @@
       via4CalloutSec: 5.0,
       extraStepwiseSpreadSec: 18.0, // 37.0s থেকে 55.0s পর্যন্ত
 
-      // 40.0s থেকে রোটেশন (-51.0° -> 130.9° -> -51.0°) ৩ বার ক্রমান্বয়ে ধীরে ধীরে সম্পন্ন হবে
+      // 40-55 সেকেন্ডে 2 বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
       rotOscStartSec: 40.0,
       rotOscPeakDeg: 130.9,
-      // ১ম চক্র: 15.0s (40s-55s), ২য় চক্র: 22.0s (55s-77s), ৩য় চক্র: 30.0s (77s-107s)
-      rotOscCycleDurations: [15.0, 22.0, 30.0],
+      // ১ম বার: 6.5s (40.0s - 46.5s), ২য় বার: 8.5s (46.5s - 55.0s) => মোট 15.0s
+      rotOscCycleDurations: [6.5, 8.5],
 
       // 50-55 সেকেন্ডে শেষ পয়েন্ট (POINT_3) স্ক্রিনের সেন্টার পজিশনে থাকবে
       endCenterStartSec: 48.0,
@@ -311,8 +311,6 @@
     const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;                // 32.0s
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;             // 37.0s
     const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec; // 55.0s
-    const TOTAL_ROT_OSC_SEC = CONFIG.rotOscCycleDurations.reduce((a, b) => a + b, 0); // 67.0s (40.0s -> 107.0s)
-    const FULL_SEQUENCE_END_SEC = CONFIG.rotOscStartSec + TOTAL_ROT_OSC_SEC;      // 107.0s
 
     const C1_START = 0.4, C1_END = 5.0;
     const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
@@ -1489,9 +1487,8 @@
     let point3WaveAlpha = 0;
 
     function updateTelemetry(currentElapsedSec) {
-      const displayTime = Math.min(FULL_SEQUENCE_END_SEC, currentElapsedSec);
-      const maxLabelSec = currentElapsedSec <= TOTAL_DURATION_SEC ? TOTAL_DURATION_SEC : FULL_SEQUENCE_END_SEC;
-      telTime.textContent = `${displayTime.toFixed(1)}s / ${maxLabelSec.toFixed(1)}s`;
+      const displayTime = Math.min(TOTAL_DURATION_SEC, currentElapsedSec);
+      telTime.textContent = `${displayTime.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(1)}s`;
       telRemain.textContent = `${(currentRemainingMeters / 1000).toFixed(3)} কিমিঃ`;
       const targetPt = currentHeadPt || POINT_1;
       telCoord.textContent = `${targetPt.lat.toFixed(5)}, ${targetPt.lng.toFixed(5)}`;
@@ -1612,12 +1609,11 @@
       cam.posZ = CONFIG.initialPosZ;
     }
 
-    // 40.0s থেকে রোটেশন (-51.0° -> 130.9° -> -51.0°) ৩ বার ক্রমান্বয়ে ধীরে ধীরে সম্পন্ন হবে
-    // ১ম চক্র: 15.0s (40.0s - 55.0s)
-    // ২য় চক্র: 22.0s (55.0s - 77.0s)
-    // ৩য় চক্র: 30.0s (77.0s - 107.0s)
-    // এরপর -51.0° পজিশনে স্থির থাকবে
-    function computeThreeStepSlowingRotation(tSec) {
+    // 40.0s থেকে 55.0s সময়ের মধ্যে ২ বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
+    // ১ম বার: 6.5s (40.0s - 46.5s)
+    // ২য় বার: 8.5s (46.5s - 55.0s)
+    // এরপর 55.0s-এ -51.0° পজিশনে স্থির থাকবে
+    function computeTwoStepRotation(tSec) {
       const baseRot = CONFIG.returnLightRotDeg; // -51.0°
       const peakRot = CONFIG.rotOscPeakDeg;     // 130.9°
       const oscElapsed = Math.max(0, tSec - CONFIG.rotOscStartSec);
@@ -1639,7 +1635,7 @@
         accStart += dur;
       }
 
-      // ৩ বার পূর্ণ হওয়ার পর মূল পজিশনে (-51.0°) স্থির
+      // ২ বার পূর্ণ হওয়ার পর 55.0s-এ মূল পজিশনে (-51.0°) স্থির
       return baseRot;
     }
 
@@ -1735,13 +1731,13 @@
           const lightSway = Math.sin(Math.PI * retEase) * 2.5;
           cam.posZ = CONFIG.returnPosZ * retEase;
           cam.rotZ = CONFIG.finalRotationDeg + (CONFIG.returnLightRotDeg - CONFIG.finalRotationDeg) * retEase + lightSway;
-        } else if (continuousTime < CONFIG.rotOscStartSec) {
+        } else if (elapsed < CONFIG.rotOscStartSec) {
           cam.posZ = CONFIG.returnPosZ;
           cam.rotZ = CONFIG.returnLightRotDeg;
         } else {
-          // 40.0s থেকে ৩ বার ক্রমান্বয়ে ধীরে ধীরে (-51.0° -> 130.9° -> -51.0°)
+          // 40.0s থেকে 55.0s পর্যন্ত ২ বার রোটেট হবে (-51.0° -> 130.9° -> -51.0°)
           cam.posZ = CONFIG.returnPosZ;
-          cam.rotZ = computeThreeStepSlowingRotation(continuousTime);
+          cam.rotZ = computeTwoStepRotation(elapsed);
         }
 
         cam.tiltX = CONFIG.tiltDeg;
@@ -1772,7 +1768,7 @@
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
-      continuousTime = FULL_SEQUENCE_END_SEC;
+      continuousTime = TOTAL_DURATION_SEC;
       drawnPathPts = FULL_CANAL_PATH;
       currentHeadPt = POINT_3;
       isStayingAtPoint1 = false;
