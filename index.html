@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Sequential Callouts & 0.25km Capsule Isometric Wave Grid</title>
+  <title>OpenStreetMap - Sequential Callouts & 0.4km Stepwise Isometric Tile Grid</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -254,11 +254,11 @@
       point3HoldSec: 5.0,
       returnBackDurationSec: 8.0,
       via4CalloutSec: 5.0,
-      // বাড়তি ১৫ সেকেন্ড ধরে ক্যাপসুল আইসোমেট্রিক ঢেউ ও গ্র্যাডিয়েন্ট চারদিকে ছড়াবে (40.0s -> 55.0s)
-      extraCapsuleSpreadSec: 15.0,
+      // অতিরিক্ত ১৫ সেকেন্ড ধরে শেষ পয়েন্ট -> ভায়া ৫ -> ভায়া ৪ রেখার দুপাশ বরাবর ধাপে ধাপে ০.৪ কিমি প্রসারিত হবে
+      extraStepwiseSpreadSec: 15.0,
 
-      // দুপাশে 0.25 কিলোমিটার (250 মিটার) ক্যাপসুল আকৃতির আইসোমেট্রিক সমতল ভূমি
-      bufferHalfWidthMeters: 250,
+      // শেষ পয়েন্ট থেকে ভায়া ৫ ও ৪ রেখার দুপাশে 0.4 কিলোমিটার (400 মিটার) প্রশস্ত
+      bufferHalfWidthMeters: 400,
 
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -298,7 +298,7 @@
     const T_P3_END = T_P3_ARRIVE + CONFIG.point3HoldSec;                          // 27.0s
     const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;                // 35.0s
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;             // 40.0s
-    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraCapsuleSpreadSec; // 55.0s
+    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec; // 55.0s
 
     const C1_START = 2.0, C1_END = 7.0;
     const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
@@ -514,10 +514,11 @@
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 24));
 
+    // শেষ পয়েন্ট (পয়েন্ট ৩) থেকে ভায়া ৫ হয়ে ভায়া ৪ পর্যন্ত পথ
     const returnBackControlNodes = [
-      ROUTE_NODES[7],
-      ROUTE_NODES[6],
-      ROUTE_NODES[5]
+      ROUTE_NODES[7], // পয়েন্ট ৩ (শেষ ট্রিম পয়েন্ট)
+      ROUTE_NODES[6], // ভায়া ৫
+      ROUTE_NODES[5]  // ভায়া ৪
     ];
     const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath(returnBackControlNodes, 36));
 
@@ -606,11 +607,6 @@
         };
       }
 
-      // পয়েন্ট ৩ থেকে ভায়া ৪ ও বাড়তি ১৫ সেকেন্ড (22.0s -> 55.0s) পর্যন্ত ক্যাপসুল আইসোমেট্রিক ঢেউ ও গ্র্যাডিয়েন্ট চারদিকে ছড়িয়ে পূর্ণ ০.২৫ কিমি হবে
-      const spreadTotalSec = TOTAL_DURATION_SEC - T_P3_ARRIVE; // 33.0s (এর মধ্যে শেষ 15s বাড়তি বিস্তার)
-      const spreadProg = Math.max(0, Math.min(1, (elapsedSec - T_P3_ARRIVE) / spreadTotalSec));
-      const capsuleSpread01 = easeInOutCubic(spreadProg);
-
       if (elapsedSec <= T_P3_END) {
         return {
           drawnPts: FULL_CANAL_PATH,
@@ -621,7 +617,7 @@
           waterFlowActive: false,
           returnFlowPts: [],
           isReturningBack: false,
-          bufferReveal01: capsuleSpread01
+          bufferReveal01: 0
         };
       }
 
@@ -639,11 +635,17 @@
           waterFlowActive: false,
           returnFlowPts: sampledBack.subPts,
           isReturningBack: true,
-          bufferReveal01: capsuleSpread01
+          bufferReveal01: 0
         };
       }
 
-      // ভায়া ৪-এ পৌঁছানোর পর এবং বাড়তি ১৫ সেকেন্ড ধরে ক্যাপসুল গ্রিড ও গ্র্যাডিয়েন্ট চারদিকে ছড়াতে থাকবে
+      // ৪০.০ সেকেন্ডের পর অতিরিক্ত ১৫ সেকেন্ড (40.0s -> 55.0s) ধরে শেষ পয়েন্ট থেকে ভায়া ৫, ৪ রেখার দুপাশে
+      // ধাপে ধাপে ক্রমান্বয়ে প্রসারিত হয়ে ০.৪ কিমি পর্যন্ত ছড়াবে
+      const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
+      const stepwiseSpread01 = CONFIG.extraStepwiseSpreadSec > 0
+        ? Math.max(0, Math.min(1, extraElapsed / CONFIG.extraStepwiseSpreadSec))
+        : 1;
+
       return {
         drawnPts: FULL_CANAL_PATH,
         currentPt: BACK_VIA_4_TARGET,
@@ -653,7 +655,7 @@
         waterFlowActive: false,
         returnFlowPts: returnBackMetrics.pts.slice(),
         isReturningBack: false,
-        bufferReveal01: capsuleSpread01
+        bufferReveal01: stepwiseSpread01
       };
     }
 
@@ -910,169 +912,148 @@
       }
     }
 
-    // ক্যাপসুল (Capsule / Stadium) আকৃতির কন্ট্যুর তৈরি (কোনো বর্গাকার কোণা ছাড়াই অর্ধবৃত্তাকার প্রান্ত ও ঢেউয়ের তরঙ্গসহ)
-    function buildCapsuleWaveContour(scr, normals, cumDist, totalPxLen, radiusPx, waveAmpRatio = 0.08) {
-      if (radiusPx <= 0.5 || scr.length < 2) return [];
-
-      const getLocalRadius = (idx) => {
-        const u = cumDist[idx] / totalPxLen;
-        const wave = 1.0 - waveAmpRatio * (0.5 - 0.5 * Math.cos(u * Math.PI * 6));
-        return radiusPx * wave;
+    // গোলাকার কোণাবিশিষ্ট টাইল (Rounded Quad Cell) আঁকার ফাংশন
+    function fillRoundedQuadCell(ctx, p00, p10, p11, p01, insetRatio = 0.085, cornerRadiusRatio = 0.24) {
+      const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      const bilerp = (u, v) => {
+        const top = lerp(p00, p10, u);
+        const bot = lerp(p01, p11, u);
+        return lerp(top, bot, v);
       };
 
-      const ptsOut = [];
+      const q0 = bilerp(insetRatio, insetRatio);
+      const q1 = bilerp(1 - insetRatio, insetRatio);
+      const q2 = bilerp(1 - insetRatio, 1 - insetRatio);
+      const q3 = bilerp(insetRatio, 1 - insetRatio);
+      const corners = [q0, q1, q2, q3];
 
-      // ১. বাম পাশের ঢেউ কন্ট্যুর (শুরু থেকে শেষ পর্যন্ত)
-      for (let i = 0; i < scr.length; i++) {
-        const r = getLocalRadius(i);
-        ptsOut.push({
-          x: scr[i].x + normals[i].nx * r,
-          y: scr[i].y + normals[i].ny * r
-        });
+      ctx.beginPath();
+      for (let c = 0; c < 4; c++) {
+        const prev = corners[(c + 3) % 4];
+        const curr = corners[c];
+        const next = corners[(c + 1) % 4];
+
+        const dPrev = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        const dNext = Math.hypot(next.x - curr.x, next.y - curr.y);
+        const rad = Math.min(dPrev, dNext) * cornerRadiusRatio;
+
+        const tPrev = dPrev > 0.001 ? rad / dPrev : 0;
+        const tNext = dNext > 0.001 ? rad / dNext : 0;
+
+        const startPt = lerp(curr, prev, tPrev);
+        const endPt = lerp(curr, next, tNext);
+
+        if (c === 0) ctx.moveTo(startPt.x, startPt.y);
+        else ctx.lineTo(startPt.x, startPt.y);
+
+        ctx.quadraticCurveTo(curr.x, curr.y, endPt.x, endPt.y);
       }
-
-      // ২. শেষ প্রান্তের অর্ধবৃত্তাকার ক্যাপসুল বাঁক (বাম থেকে ডানে মসৃণ অর্ধবৃত্ত)
-      const lastIdx = scr.length - 1;
-      const rEnd = getLocalRadius(lastIdx);
-      const endCenter = scr[lastIdx];
-      const endNormal = normals[lastIdx];
-      const endTangent = { tx: -endNormal.ny, ty: endNormal.nx };
-      const capSteps = 16;
-      for (let c = 1; c < capSteps; c++) {
-        const theta = (c / capSteps) * Math.PI; // 0 (বাম লম্ব) -> PI/2 (সামনে ট্যানজেন্ট) -> PI (ডান লম্ব)
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-        ptsOut.push({
-          x: endCenter.x + (endNormal.nx * cosT + endTangent.tx * sinT) * rEnd,
-          y: endCenter.y + (endNormal.ny * cosT + endTangent.ty * sinT) * rEnd
-        });
-      }
-
-      // ৩. ডান পাশের ঢেউ কন্ট্যুর (শেষ থেকে শুরু পর্যন্ত)
-      for (let i = scr.length - 1; i >= 0; i--) {
-        const r = getLocalRadius(i);
-        ptsOut.push({
-          x: scr[i].x - normals[i].nx * r,
-          y: scr[i].y - normals[i].ny * r
-        });
-      }
-
-      // ৪. শুরুর প্রান্তের অর্ধবৃত্তাকার ক্যাপসুল বাঁক (ডান থেকে বামে মসৃণ অর্ধবৃত্ত)
-      const rStart = getLocalRadius(0);
-      const startCenter = scr[0];
-      const startNormal = normals[0];
-      const startTangent = { tx: -startNormal.ny, ty: startNormal.nx };
-      for (let c = 1; c < capSteps; c++) {
-        const theta = (c / capSteps) * Math.PI;
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-        ptsOut.push({
-          x: startCenter.x + (-startNormal.nx * cosT - startTangent.tx * sinT) * rStart,
-          y: startCenter.y + (-startNormal.ny * cosT - startTangent.ty * sinT) * rStart
-        });
-      }
-
-      return ptsOut;
+      ctx.closePath();
+      ctx.fill();
     }
 
-    // পয়েন্ট ৩ থেকে প্রত্যার্পণ ভায়া ৪ পর্যন্ত খালের উভয় পাশে ০.২৫ কিমি (২৫০ মিটার) ক্যাপসুল আকৃতির
-    // আইসোমেট্রিক সমতল ভূমি: গাঢ় নীল-আকাশী থেকে ক্রমান্বয়ে ফিকে গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি ও ঢেউয়ের গ্রিড রেখা
+    // শেষ পয়েন্ট থেকে ভায়া ৫, ৪ রেখার দুপাশ বরাবর অতিরিক্ত ১৫ সেকেন্ড ধরে
+    // ধাপে ধাপে ক্রমান্বয়ে প্রসারিত হয়ে ০.৪ কিমি (৪০০ মিটার) পর্যন্ত নীল আইসোমেট্রিক টাইল গ্রিড
     function drawIsometricBufferZone(pts, reveal01) {
-      if (!pts || pts.length < 2 || reveal01 <= 0.01) return;
+      if (!pts || pts.length < 2 || reveal01 <= 0.005) return;
 
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
       const midLatRad = (pts[0].lat * Math.PI) / 180;
       const metersPerPx = (156543.03392 * Math.cos(midLatRad)) / Math.pow(2, cam.zoom);
-      // চারদিকে সমানভাবে বাড়তি ১৫ সেকেন্ড ধরে ০.২৫ কিমি (২৫০ মিটার) পর্যন্ত ব্যাপ্তি ছড়াবে
-      const maxCapsuleRadiusPx = (CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx)) * reveal01;
 
-      if (maxCapsuleRadiusPx < 2) return;
+      // পূর্ণ ০.৪ কিমি (৪০০ মিটার) প্রস্থের পিক্সেল মান
+      const fullHalfWidthPx = CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx);
+      if (fullHalfWidthPx < 3) return;
 
+      // পথ বরাবর ক্রমবর্ধমান দূরত্ব হিসাব (শেষ পয়েন্ট থেকে ভায়া ৫ হয়ে ভায়া ৪ পর্যন্ত)
       const cumDist = [0];
       for (let i = 1; i < scr.length; i++) {
         cumDist.push(cumDist[i - 1] + Math.hypot(scr[i].x - scr[i - 1].x, scr[i].y - scr[i - 1].y));
       }
       const totalPxLen = Math.max(1, cumDist[cumDist.length - 1]);
 
-      const normals = [];
-      for (let i = 0; i < scr.length; i++) {
-        const prev = scr[Math.max(0, i - 1)];
-        const next = scr[Math.min(scr.length - 1, i + 1)];
-        let tx = next.x - prev.x;
-        let ty = next.y - prev.y;
-        const len = Math.hypot(tx, ty) || 1;
-        tx /= len;
-        ty /= len;
-        normals.push({ nx: -ty, ny: tx });
-      }
+      const sampleAtDist = (targetD) => {
+        const d = Math.max(0, Math.min(totalPxLen, targetD));
+        let idx = 0;
+        while (idx < cumDist.length - 2 && cumDist[idx + 1] < d) {
+          idx++;
+        }
+        const segLen = Math.max(0.0001, cumDist[idx + 1] - cumDist[idx]);
+        const frac = (d - cumDist[idx]) / segLen;
+        const pA = scr[idx];
+        const pB = scr[idx + 1];
+        const px = pA.x + (pB.x - pA.x) * frac;
+        const py = pA.y + (pB.y - pA.y) * frac;
+        let tx = pB.x - pA.x;
+        let ty = pB.y - pA.y;
+        const tLen = Math.hypot(tx, ty) || 1;
+        tx /= tLen;
+        ty /= tLen;
+        return { x: px, y: py, nx: -ty, ny: tx };
+      };
+
+      // প্রতি পাশে ৭ ধাপ/সারি গোলাকার নীল টাইল (প্রতিটি ধাপ = ০.৪ কিমি / ৭ ≈ ৫৭.১ মিটার)
+      const colsPerSide = 7;
+      const cellWidthPx = fullHalfWidthPx / colsPerSide;
+      const rowsAlongPath = Math.max(10, Math.min(24, Math.round(totalPxLen / Math.max(10, cellWidthPx * 1.15))));
+
+      const tileBlueShades = [
+        { r: 11,  g: 99,  b: 168, a: 0.92 }, // ধাপ ১: গাঢ় নীল (#0b63a8)
+        { r: 34,  g: 132, b: 201, a: 0.80 }, // ধাপ ২: উজ্জ্বল মাঝারি নীল (#2284c9)
+        { r: 74,  g: 161, b: 221, a: 0.66 }, // ধাপ ৩: আকাশী নীল (#4aa1dd)
+        { r: 116, g: 187, b: 233, a: 0.52 }, // ধাপ ৪: হালকা নীল (#74bbe9)
+        { r: 156, g: 210, b: 242, a: 0.38 }, // ধাপ ৫: ফিকে আকাশী (#9cd2f2)
+        { r: 192, g: 228, b: 248, a: 0.25 }, // ধাপ ৬: অতি ফিকে নীল (#c0e4f8)
+        { r: 222, g: 241, b: 252, a: 0.14 }  // ধাপ ৭: ০.৪ কিমি সীমানা প্রান্ত (#def1fc)
+      ];
 
       geoCtx.save();
-      geoCtx.lineJoin = 'round';
-      geoCtx.lineCap = 'round';
 
-      // ১. খালের কেন্দ্রের গাঢ় নীল-আকাশী থেকে বাইরের ০.২৫ কিমি ক্যাপসুল সীমানায় ক্রমান্বয়ে স্বচ্ছ গ্র্যাডিয়েন্ট ফিল
-      // বড় বাইরের ক্যাপসুল থেকে ভেতরের ছোট গাঢ় ক্যাপসুল পর্যন্ত সমকেন্দ্রিক স্তরে আঁকা হচ্ছে
-      const gradientRings = 22;
-      for (let k = gradientRings; k >= 1; k--) {
-        const ratio = k / gradientRings; // 1.0 (বাইরের ০.২৫ কিমি) -> 0.045 (ভেতরের গাঢ় কেন্দ্র)
-        const ringRadius = maxCapsuleRadiusPx * ratio;
-        const contour = buildCapsuleWaveContour(scr, normals, cumDist, totalPxLen, ringRadius, 0.075);
-        if (contour.length < 3) continue;
+      [1, -1].forEach((side) => {
+        for (let r = 0; r < rowsAlongPath; r++) {
+          const u0 = r / rowsAlongPath;
+          const u1 = (r + 1) / rowsAlongPath;
+          const uMid = (u0 + u1) * 0.5;
 
-        // কেন্দ্রের কাছে গাঢ় নীল-আকাশী (#0369a1 / #0284c7), বাইরের দিকে হালকা আকাশী (#38bdf8 / #7dd3fc) ও স্বচ্ছ
-        const coreStrength = Math.pow(1 - ratio, 1.35);
-        const rCol = Math.round(3 + (125 - 3) * ratio);
-        const gCol = Math.round(105 + (211 - 105) * ratio);
-        const bCol = Math.round(161 + (252 - 161) * ratio);
-        const layerAlpha = (0.012 + coreStrength * 0.048) * Math.min(1, reveal01 * 1.15);
+          const s0 = sampleAtDist(u0 * totalPxLen);
+          const s1 = sampleAtDist(u1 * totalPxLen);
 
-        geoCtx.beginPath();
-        geoCtx.moveTo(contour[0].x, contour[0].y);
-        for (let i = 1; i < contour.length; i++) {
-          geoCtx.lineTo(contour[i].x, contour[i].y);
+          // দুই প্রান্তে ধাপযুক্ত (stepped) প্রান্তের দৈর্ঘ্য
+          const edgeTaper = Math.sin(Math.PI * Math.pow(uMid, 0.85));
+          const activeColsForRow = Math.max(2, Math.min(colsPerSide, Math.ceil(colsPerSide * (0.42 + 0.58 * edgeTaper))));
+
+          for (let c = 0; c < activeColsForRow; c++) {
+            // অতিরিক্ত ১৫ সেকেন্ড জুড়ে ধাপে ধাপে ভেতরের সারি থেকে বাইরের সারি পর্যন্ত ক্রমান্বয়ে প্রসারণ
+            const stepWindow = 1 / colsPerSide;
+            const stepStart = c * stepWindow * 0.82; // সামান্য ওভারল্যাপসহ ক্রমিক ধাপ
+            const stepDuration = stepWindow * 1.35;
+            const rawStepProg = Math.max(0, Math.min(1, (reveal01 - stepStart) / stepDuration));
+            if (rawStepProg <= 0.005) continue;
+
+            const stepEase = easeOutQuart(rawStepProg);
+
+            // প্রতিটি ধাপ খালের রেখা থেকে বাইরের দিকে ক্রমান্বয়ে প্রসারিত হয়ে নিজ অবস্থানে বসবে
+            const dIn = c * cellWidthPx * stepEase;
+            const dOut = (c + stepEase) * cellWidthPx;
+
+            const p00 = { x: s0.x + s0.nx * dIn * side,  y: s0.y + s0.ny * dIn * side };
+            const p10 = { x: s0.x + s0.nx * dOut * side, y: s0.y + s0.ny * dOut * side };
+            const p11 = { x: s1.x + s1.nx * dOut * side, y: s1.y + s1.ny * dOut * side };
+            const p01 = { x: s1.x + s1.nx * dIn * side,  y: s1.y + s1.ny * dIn * side };
+
+            const shade = tileBlueShades[Math.min(tileBlueShades.length - 1, c)];
+            const finalAlpha = shade.a * stepEase;
+
+            geoCtx.fillStyle = `rgba(${shade.r}, ${shade.g}, ${shade.b}, ${finalAlpha.toFixed(3)})`;
+            fillRoundedQuadCell(geoCtx, p00, p10, p11, p01, 0.085, 0.25);
+          }
         }
-        geoCtx.closePath();
-
-        geoCtx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${layerAlpha.toFixed(4)})`;
-        geoCtx.fill();
-      }
-
-      // ২. ক্যাপসুল আকৃতির ঢেউয়ের গ্রিড রেখা: খালের কাছ থেকে গাঢ় নীল-আকাশী ও বাইরের দিকে ক্রমান্বয়ে ফিকে
-      const gridWaveRings = 7;
-      for (let g = 1; g <= gridWaveRings; g++) {
-        const ratio = g / gridWaveRings;
-        const ringRadius = maxCapsuleRadiusPx * ratio;
-        const contour = buildCapsuleWaveContour(scr, normals, cumDist, totalPxLen, ringRadius, 0.075);
-        if (contour.length < 3) continue;
-
-        const innerWeight = 1 - (g - 1) / gridWaveRings; // ভেতরে ১.০ (গাঢ়), বাইরে ০.১৪ (হালকা)
-        const rCol = Math.round(2 + (56 - 2) * ratio);
-        const gCol = Math.round(100 + (189 - 100) * ratio);
-        const bCol = Math.round(175 + (248 - 175) * ratio);
-        const strokeAlpha = (0.16 + innerWeight * 0.56) * Math.min(1, reveal01 * 1.2);
-
-        geoCtx.strokeStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${strokeAlpha.toFixed(3)})`;
-        geoCtx.lineWidth = 0.85 + innerWeight * 0.85;
-
-        if (g === gridWaveRings) {
-          geoCtx.setLineDash([6, 5]);
-        } else {
-          geoCtx.setLineDash([]);
-        }
-
-        geoCtx.beginPath();
-        geoCtx.moveTo(contour[0].x, contour[0].y);
-        for (let i = 1; i < contour.length; i++) {
-          geoCtx.lineTo(contour[i].x, contour[i].y);
-        }
-        geoCtx.closePath();
-        geoCtx.stroke();
-      }
+      });
 
       geoCtx.restore();
 
-      // HUD লেয়ারে দুপাশের "০.২৫ কিমি" আইসোমেট্রিক ডাইমেনশন লেবেল
-      if (reveal01 > 0.25) {
+      // HUD লেয়ারে ক্রমান্বয়ে প্রসারিত প্রশস্ততার লাইভ মান ("০.০০০ কিমি" -> "০.৪০০ কিমি")
+      if (reveal01 > 0.08) {
         const midIdx = Math.floor(pts.length / 2);
         const pPrev = pts[Math.max(0, midIdx - 1)];
         const pNext = pts[Math.min(pts.length - 1, midIdx + 1)];
@@ -1086,16 +1067,20 @@
         const nx = -dy / dLen;
         const ny = dx / dLen;
 
-        const dLatDeg = (CONFIG.bufferHalfWidthMeters / 111320) * reveal01;
+        const currentSpreadMeters = CONFIG.bufferHalfWidthMeters * reveal01;
+        const currentSpreadKm = currentSpreadMeters / 1000;
+        const dLatDeg = currentSpreadMeters / 111320;
         const sEdgeTest = projectLatLngToScreen(pts[midIdx].lat + dLatDeg, pts[midIdx].lng);
-        const scrHalfSpan = Math.max(38, Math.min(230, Math.hypot(sEdgeTest.x - sCenter.x, sEdgeTest.y - sCenter.y)));
+        const scrHalfSpan = Math.max(24, Math.min(260, Math.hypot(sEdgeTest.x - sCenter.x, sEdgeTest.y - sCenter.y)));
 
         const leftLabelPt = { x: sCenter.x + nx * scrHalfSpan, y: sCenter.y + ny * scrHalfSpan };
         const rightLabelPt = { x: sCenter.x - nx * scrHalfSpan, y: sCenter.y - ny * scrHalfSpan };
 
+        const kmLabelStr = reveal01 >= 0.99 ? '০.৪ কিমি' : `${currentSpreadKm.toFixed(2)} কিমি`;
+
         hudCtx.save();
-        hudCtx.globalAlpha = Math.min(1, (reveal01 - 0.25) / 0.75);
-        hudCtx.strokeStyle = 'rgba(2, 132, 199, 0.85)';
+        hudCtx.globalAlpha = Math.min(1, (reveal01 - 0.08) / 0.25);
+        hudCtx.strokeStyle = 'rgba(11, 99, 168, 0.85)';
         hudCtx.lineWidth = 1.4;
         hudCtx.setLineDash([4, 4]);
         hudCtx.beginPath();
@@ -1105,7 +1090,7 @@
         hudCtx.setLineDash([]);
 
         [leftLabelPt, rightLabelPt].forEach((lp) => {
-          hudCtx.fillStyle = '#0284c7';
+          hudCtx.fillStyle = '#0b63a8';
           hudCtx.beginPath();
           hudCtx.arc(lp.x, lp.y, 3, 0, Math.PI * 2);
           hudCtx.fill();
@@ -1115,9 +1100,9 @@
           hudCtx.textBaseline = 'bottom';
           hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
           hudCtx.lineWidth = 2.8;
-          hudCtx.strokeText('০.২৫ কিমি', lp.x, lp.y - 4);
-          hudCtx.fillStyle = '#0369a1';
-          hudCtx.fillText('০.২৫ কিমি', lp.x, lp.y - 4);
+          hudCtx.strokeText(kmLabelStr, lp.x, lp.y - 4);
+          hudCtx.fillStyle = '#0b63a8';
+          hudCtx.fillText(kmLabelStr, lp.x, lp.y - 4);
         });
 
         hudCtx.restore();
@@ -1267,11 +1252,11 @@
 
         geoCtx.save();
         geoCtx.setLineDash([]);
-        geoCtx.strokeStyle = '#0284c7';
+        geoCtx.strokeStyle = '#0b63a8';
         geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 0.6;
         geoCtx.lineCap = 'round';
         geoCtx.lineJoin = 'round';
-        geoCtx.globalAlpha = 0.92;
+        geoCtx.globalAlpha = 0.94;
         traceReturnPath();
         geoCtx.stroke();
         geoCtx.restore();
@@ -1513,7 +1498,7 @@
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
 
-      if (bufferReveal01 > 0.01) {
+      if (bufferReveal01 > 0.005) {
         drawIsometricBufferZone(returnBackMetrics.pts, bufferReveal01);
       }
 
@@ -1772,4 +1757,4 @@
     requestAnimationFrame(stepFrame);
   </script>
 </body>
-</html>
+</html
