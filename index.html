@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Seamless Carousel Cards Every 7s (5s to 55s)</title>
+  <title>OpenStreetMap - Dynamic Card Animations & Transitions (Every 7s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -104,9 +104,9 @@
       -webkit-backdrop-filter: none !important;
       padding: 0;
       opacity: 0;
-      transform: translate3d(110%, 0, 0) scale(0.96);
-      transform-origin: center bottom;
-      will-change: transform, opacity;
+      transform: translate3d(0, 26px, 0) scale(0.92);
+      transform-origin: center top;
+      will-change: transform, opacity, filter, clip-path;
     }
 
     .single-card-grid {
@@ -118,7 +118,7 @@
       background: transparent;
     }
 
-    /* তিনটি কার্ডের স্বচ্ছ (transparent) ব্যাকগ্রাউন্ড ও 8px ড্যাশ বর্ডার */
+    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন হলুদ বর্ডার */
     .formula-left-zone,
     .inner-mini-card {
       display: flex;
@@ -128,7 +128,7 @@
       padding: 11px 6px;
       border-radius: 8px;
       background: transparent;
-      border: 1px dashed rgba(15, 23, 42, 0.38);
+      border: 1px solid #facc15;
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
     }
@@ -224,9 +224,8 @@
     <canvas id="hudCanvas"></canvas>
   </div>
 
-  <!-- ৫ সেকেন্ড থেকে ৫৫ সেকেন্ড পর্যন্ত প্রতি ৭ সেকেন্ড পরপর বিরতিহীন ক্যারোসেল স্লাইড -->
+  <!-- ৫ সেকেন্ড থেকে ৫৫ সেকেন্ড পর্যন্ত প্রতি ৭ সেকেন্ড পরপর নির্বাচিত অ্যানিমেশন ও ট্রানজিশন -->
   <div id="carouselViewport">
-    <!-- স্লাইড ডেক A -->
     <div class="carousel-slide-deck" id="calcSlideDeckA">
       <div class="single-card-grid">
         <div class="formula-left-zone">
@@ -247,7 +246,6 @@
       </div>
     </div>
 
-    <!-- স্লাইড ডেক B (৭ সেকেন্ড শেষ হওয়ার সাথে সাথেই ডানদিক থেকে স্লাইড করে প্রবেশ করে) -->
     <div class="carousel-slide-deck" id="calcSlideDeckB">
       <div class="single-card-grid">
         <div class="formula-left-zone">
@@ -317,11 +315,10 @@
       via4CalloutSec: 5.0,
       extraStepwiseSpreadSec: 18.0,
 
-      // ক্যারোসেল টাইমিং: ৫ সেকেন্ড পর শুরু, ৫৫ সেকেন্ড পর্যন্ত চলমান, প্রতি ৭ সেকেন্ড পরপর বিরতিহীন স্লাইড
       calcCardStartSec: 5.0,
       calcCardEndSec: 55.0,
       calcStepIntervalSec: 7.0,
-      calcSlideTransitionSec: 0.65,
+      calcSlideTransitionSec: 0.72,
 
       rotOscStartSec: 35.0,
       rotOscEndSec: 55.0,
@@ -584,12 +581,102 @@
     }
 
     /*
-      ৫.০ সেকেন্ড থেকে ৫৫.০ সেকেন্ড পর্যন্ত বিরতিহীন ক্যারোসেল স্লাইড অ্যানিমেশন:
-      - প্রতি ৭.০ সেকেন্ডে একটি নতুন স্লাইড ডানদিক (+105%) থেকে ক্যারোসেল স্টাইলে কেন্দ্রে (0%) আসে,
-      - ঠিক ৭ সেকেন্ড পূর্ণ হওয়ার সাথে সাথেই আগেরটি বামদিকে (-105%) স্লাইড করে বিদায় নেয়
-        এবং একই মুহূর্তে পরেরটি ডানদিক থেকে স্লাইড করে প্রবেশ করে (কোনো বিরতি ছাড়াই)।
+      নির্বাচিত অ্যানিমেশন ও ট্রানজিশন স্টাইল (প্রতি ৭ সেকেন্ড পরপর পরিবর্তন):
+      - ধাপ ০: Slide whip + T3. Clip-Path Reveal
+      - ধাপ ১: Zoom-In + T4. Slide & Push
+      - ধাপ ২: Skew Warp + T5. Scale / Dive-In
+      - ধাপ ৩: Pendulum Swing + T2. Blur Dissolve
     */
-    function updateSeamlessCarouselAnimation(elapsedSec) {
+    const STEP_FX_PRESETS = [
+      { anim: 'slide-whip', trans: 'T3-clip-path' },
+      { anim: 'zoom-in', trans: 'T4-slide-push' },
+      { anim: 'skew-warp', trans: 'T5-scale-dive' },
+      { anim: 'pendulum-swing', trans: 'T2-blur-dissolve' }
+    ];
+
+    function resetDeckFx(deck) {
+      deck.style.clipPath = 'none';
+      deck.style.webkitClipPath = 'none';
+      deck.style.filter = 'none';
+    }
+
+    function applyEnterFx(deck, preset, p, endFade) {
+      const easeP = easeOutQuart(p);
+      resetDeckFx(deck);
+
+      if (preset.anim === 'slide-whip') {
+        const whipX = (1 - easeP) * 95;
+        const whipSkew = (1 - easeP) * -10;
+        deck.style.transform = `translate3d(${whipX.toFixed(1)}%, 0px, 0) skewX(${whipSkew.toFixed(2)}deg) scale(${(0.94 + 0.06 * easeP).toFixed(3)})`;
+      } else if (preset.anim === 'zoom-in') {
+        const zScale = 0.72 + 0.28 * easeP;
+        deck.style.transform = `translate3d(0px, ${((1 - easeP) * 14).toFixed(1)}px, 0) scale(${zScale.toFixed(3)})`;
+      } else if (preset.anim === 'skew-warp') {
+        const skX = (1 - easeP) * 16;
+        const skY = (1 - easeP) * -8;
+        deck.style.transform = `translate3d(0px, 0px, 0) skew(${skX.toFixed(2)}deg, ${skY.toFixed(2)}deg) scale(${(0.92 + 0.08 * easeP).toFixed(3)})`;
+      } else if (preset.anim === 'pendulum-swing') {
+        const swingAngle = (1 - easeP) * 14;
+        const swingY = (1 - easeP) * 16;
+        deck.style.transform = `translate3d(0px, ${swingY.toFixed(1)}px, 0) rotate(${swingAngle.toFixed(2)}deg) scale(${(0.95 + 0.05 * easeP).toFixed(3)})`;
+      }
+
+      if (preset.trans === 'T3-clip-path') {
+        const insetRight = ((1 - easeP) * 100).toFixed(1);
+        const clipVal = `inset(0% ${insetRight}% 0% 0% round 8px)`;
+        deck.style.clipPath = clipVal;
+        deck.style.webkitClipPath = clipVal;
+        deck.style.opacity = endFade.toFixed(3);
+      } else if (preset.trans === 'T4-slide-push') {
+        deck.style.opacity = (easeP * endFade).toFixed(3);
+      } else if (preset.trans === 'T5-scale-dive') {
+        deck.style.opacity = (Math.min(1, easeP * 1.25) * endFade).toFixed(3);
+      } else if (preset.trans === 'T2-blur-dissolve') {
+        const blurPx = ((1 - easeP) * 6).toFixed(2);
+        deck.style.filter = `blur(${blurPx}px)`;
+        deck.style.opacity = (easeP * endFade).toFixed(3);
+      }
+    }
+
+    function applyExitFx(deck, preset, p, endFade) {
+      const easeOut = easeInOutCubic(p);
+      resetDeckFx(deck);
+
+      if (preset.anim === 'slide-whip') {
+        const outX = -easeOut * 95;
+        const outSkew = easeOut * 10;
+        deck.style.transform = `translate3d(${outX.toFixed(1)}%, 0px, 0) skewX(${outSkew.toFixed(2)}deg) scale(${(1 - 0.05 * easeOut).toFixed(3)})`;
+      } else if (preset.anim === 'zoom-in') {
+        const outScale = 1 + 0.16 * easeOut;
+        deck.style.transform = `translate3d(0px, ${(-easeOut * 12).toFixed(1)}px, 0) scale(${outScale.toFixed(3)})`;
+      } else if (preset.anim === 'skew-warp') {
+        const outSkewX = -easeOut * 16;
+        const outSkewY = easeOut * 8;
+        deck.style.transform = `translate3d(0px, 0px, 0) skew(${outSkewX.toFixed(2)}deg, ${outSkewY.toFixed(2)}deg) scale(${(1 - 0.08 * easeOut).toFixed(3)})`;
+      } else if (preset.anim === 'pendulum-swing') {
+        const outAngle = -easeOut * 14;
+        const outY = -easeOut * 16;
+        deck.style.transform = `translate3d(0px, ${outY.toFixed(1)}px, 0) rotate(${outAngle.toFixed(2)}deg) scale(${(1 - 0.05 * easeOut).toFixed(3)})`;
+      }
+
+      if (preset.trans === 'T3-clip-path') {
+        const insetLeft = (easeOut * 100).toFixed(1);
+        const clipVal = `inset(0% 0% 0% ${insetLeft}% round 8px)`;
+        deck.style.clipPath = clipVal;
+        deck.style.webkitClipPath = clipVal;
+        deck.style.opacity = endFade.toFixed(3);
+      } else if (preset.trans === 'T4-slide-push') {
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      } else if (preset.trans === 'T5-scale-dive') {
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      } else if (preset.trans === 'T2-blur-dissolve') {
+        const blurPx = (easeOut * 6).toFixed(2);
+        deck.style.filter = `blur(${blurPx}px)`;
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      }
+    }
+
+    function updateDynamicCarouselAnimation(elapsedSec) {
       const startSec = CONFIG.calcCardStartSec;
       const endSec = CONFIG.calcCardEndSec;
       const interval = CONFIG.calcStepIntervalSec;
@@ -598,7 +685,8 @@
       if (elapsedSec < startSec || elapsedSec > endSec) {
         slideDecks.forEach((d) => {
           d.style.opacity = '0';
-          d.style.transform = 'translate3d(110%, 0, 0) scale(0.96)';
+          d.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
+          resetDeckFx(d);
         });
         return;
       }
@@ -613,35 +701,29 @@
       const activeDeck = slideDecks[activeIdx];
       const prevDeck = slideDecks[prevIdx];
 
-      // ৫৫ সেকেন্ডে পৌঁছানোর ঠিক আগে স্মুথ ফেইড-আউট
+      const currentPreset = STEP_FX_PRESETS[stepIndex % STEP_FX_PRESETS.length];
+      const prevPreset = STEP_FX_PRESETS[Math.max(0, stepIndex - 1) % STEP_FX_PRESETS.length];
+
       const endFade = endSec - elapsedSec < 0.35 ? Math.max(0, (endSec - elapsedSec) / 0.35) : 1;
 
       if (stepElapsed < transDur) {
-        const p = easeInOutCubic(stepElapsed / transDur);
+        const p = Math.max(0, Math.min(1, stepElapsed / transDur));
+        applyEnterFx(activeDeck, currentPreset, p, endFade);
 
-        // নতুন কার্ড ডানদিক থেকে ক্যারোসেল স্টাইলে আসছে
-        const inTx = (1 - p) * 105;
-        const inScale = 0.95 + 0.05 * p;
-        activeDeck.style.opacity = (p * endFade).toFixed(3);
-        activeDeck.style.transform = `translate3d(${inTx.toFixed(2)}%, 0, 0) scale(${inScale.toFixed(3)})`;
-
-        // আগের ৭ সেকেন্ড অবস্থান করা কার্ডটি ঠিক একই মুহূর্তে বামদিকে স্লাইড করে চলে যাচ্ছে
         if (stepIndex > 0) {
-          const outTx = -p * 105;
-          const outScale = 1 - 0.05 * p;
-          prevDeck.style.opacity = ((1 - p) * endFade).toFixed(3);
-          prevDeck.style.transform = `translate3d(${outTx.toFixed(2)}%, 0, 0) scale(${outScale.toFixed(3)})`;
+          applyExitFx(prevDeck, prevPreset, p, endFade);
         } else {
           prevDeck.style.opacity = '0';
-          prevDeck.style.transform = 'translate3d(110%, 0, 0) scale(0.96)';
+          resetDeckFx(prevDeck);
         }
       } else {
-        // সক্রিয় কার্ডটি ৭ সেকেন্ডের বাকি সময় জুড়ে কেন্দ্রে স্থির থাকে
+        resetDeckFx(activeDeck);
         activeDeck.style.opacity = endFade.toFixed(3);
-        activeDeck.style.transform = 'translate3d(0%, 0, 0) scale(1)';
+        activeDeck.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg) skew(0deg, 0deg) scale(1)';
 
         prevDeck.style.opacity = '0';
-        prevDeck.style.transform = 'translate3d(110%, 0, 0) scale(0.96)';
+        prevDeck.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
+        resetDeckFx(prevDeck);
       }
     }
 
@@ -1357,7 +1439,7 @@
       cam.rotZ = CONFIG.initialRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.initialPosZ;
-      updateSeamlessCarouselAnimation(0);
+      updateDynamicCarouselAnimation(0);
     }
 
     function computeSingleSweepRotation(tSec) {
@@ -1389,7 +1471,7 @@
       isReturningBack = trimState.isReturningBack;
       bufferReveal01 = trimState.bufferReveal01;
 
-      updateSeamlessCarouselAnimation(elapsed);
+      updateDynamicCarouselAnimation(elapsed);
 
       const trimActiveProg = elapsed <= T_P1_END ? 0 : Math.min(1, (elapsed - T_P1_END) / (T_P3_ARRIVE - T_P1_END));
       const mainMoveEase = easeInOutCubic(trimActiveProg);
@@ -1483,7 +1565,7 @@
       cam.lat = POINT_3.lat; cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.endReturnZoomZ; cam.rotZ = CONFIG.rotOscBaseDeg;
       cam.tiltX = CONFIG.tiltDeg; cam.posZ = CONFIG.returnPosZ;
-      updateSeamlessCarouselAnimation(TOTAL_DURATION_SEC);
+      updateDynamicCarouselAnimation(TOTAL_DURATION_SEC);
     });
 
     restart();
