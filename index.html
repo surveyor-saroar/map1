@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Sequential Callouts & 0.2km Wave Isometric Buffer</title>
+  <title>OpenStreetMap - Sequential Callouts & 0.2km Smooth Wave Buffer</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -229,7 +229,6 @@
     const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
     const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
     const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
-    // প্রত্যার্পণ ভায়া ৪ পর্যন্ত
     const BACK_VIA_4_TARGET = { lat: ROUTE_NODES[5].lat, lng: ROUTE_NODES[5].lng };
 
     const LOCKED_PLACES = [
@@ -242,31 +241,22 @@
     const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
     const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
 
-    // ৪টি ক্রমিক কলআউট শিরোনাম (পেছনের কোনো কলআউট আর কোথাও শো করবে না)
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলার বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
     const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
     const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
 
     const CONFIG = {
-      // ১. প্রথম ৫ সেকেন্ড প্রথম পয়েন্ট স্থির থাকবে (0s -> 5s)
       point1HoldSec: 5.0,
-      // ২. ৫ সেকেন্ড পর দ্বিতীয় পয়েন্টে ট্রিম হবে ৫ সেকেন্ডের মধ্যে (5s -> 10s)
       step1TrimSec: 5.0,
-      // ৩. দ্বিতীয় পয়েন্টে পৌঁছালে কলআউট ৫ সেকেন্ড পর্যন্ত স্থির থাকবে (10s -> 15s)
       point2HoldSec: 5.0,
-      // ৪. ৫ সেকেন্ড পর আবার ট্রিম শুরু হবে তৃতীয় পয়েন্টে অর্থাৎ শেষ মাথায় ৭ সেকেন্ডে পৌঁছাবে (15s -> 22s)
       step2TrimSec: 7.0,
-      // ৫. তৃতীয় পয়েন্টে পৌঁছানো মাত্রই কলআউট শো হবে ৫ সেকেন্ড পর্যন্ত (22s -> 27s)
       point3HoldSec: 5.0,
-      // ৬. তারপর প্রত্যার্পণ করবে ভায়া ৪ পর্যন্ত (27s -> 35s)
       returnBackDurationSec: 8.0,
-      // ৭. ভায়া ৪-এ পৌঁছালে কলআউট শো করবে ৫ সেকেন্ড পর্যন্ত (35s -> 40s)
       via4CalloutSec: 5.0,
-      // ৮. শেষে স্থির হোল্ড (40s -> 43s)
       tailHoldSec: 3.0,
 
-      // দুপাশে 0.2 কিলোমিটার (200 মিটার) সমানভাবে ছড়ানো ওয়েভ আকৃতির আইসোমেট্রিক বাফার গ্রাফ
+      // দুপাশে 0.2 কিলোমিটার (200 মিটার) সমহারের ঢেউ/ওয়েভ গ্রিড ও গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি
       bufferHalfWidthMeters: 200,
 
       tileSize: 256,
@@ -447,7 +437,7 @@
       return 2 * R * Math.asin(Math.sqrt(s));
     }
 
-    function buildSmoothBendPath(controlPts, stepsPerSegment = 18) {
+    function buildSmoothBendPath(controlPts, stepsPerSegment = 24) {
       if (controlPts.length <= 2) return controlPts.map((p) => ({ lat: p.lat, lng: p.lng }));
       const out = [];
       const n = controlPts.length;
@@ -518,17 +508,17 @@
     }
 
     const step1ControlNodes = ROUTE_NODES.slice(0, 4);
-    const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(step1ControlNodes, 18));
+    const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(step1ControlNodes, 24));
 
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
-    const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 18));
+    const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 24));
 
     const returnBackControlNodes = [
       ROUTE_NODES[7],
       ROUTE_NODES[6],
       ROUTE_NODES[5]
     ];
-    const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath(returnBackControlNodes, 18));
+    const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath(returnBackControlNodes, 36));
 
     const FULL_CANAL_PATH = [
       ...step1Metrics.pts,
@@ -915,8 +905,8 @@
       }
     }
 
-    // পয়েন্ট ৩ থেকে প্রত্যার্পণ ভায়া ৪ পর্যন্ত খালের উভয় পাশে ০.২ কিমি (২০০ মিটার)
-    // সমানভাবে ছড়ানো স্থির ওয়েভ আকৃতির আইসোমেট্রিক গ্রিড ও গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি বাফার গ্রাফ
+    // পয়েন্ট ৩ থেকে প্রত্যার্পণ ভায়া ৪ পর্যন্ত খালের উভয় পাশে ০.২ কিমি (২০০ মিটার) জুড়ে
+    // কোনো প্রকার বর্গাকার বা আয়তাকার বাক্স ছাড়াই কেবল সমহারে ছড়ানো ঢেউ/ওয়েভ গ্রিড ও গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি
     function drawIsometricBufferZone(pts, reveal01) {
       if (!pts || pts.length < 2 || reveal01 <= 0.01) return;
 
@@ -926,6 +916,13 @@
       const maxHalfWidthPx = (CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx)) * reveal01;
 
       if (maxHalfWidthPx < 2) return;
+
+      // পথের ক্রমবর্ধমান দূরত্ব অনুযায়ী সমহারে তরঙ্গের দশা নির্ণয়
+      const cumDist = [0];
+      for (let i = 1; i < scr.length; i++) {
+        cumDist.push(cumDist[i - 1] + Math.hypot(scr[i].x - scr[i - 1].x, scr[i].y - scr[i - 1].y));
+      }
+      const totalPxLen = Math.max(1, cumDist[cumDist.length - 1]);
 
       const normals = [];
       for (let i = 0; i < scr.length; i++) {
@@ -939,39 +936,44 @@
         normals.push({ nx: -ty, ny: tx });
       }
 
-      // খালের উভয় পাশে সমান প্রতিসম ওয়েভ অফসেট (বাম ও ডান উভয় দিকে একই তরঙ্গ বিস্তার)
-      const getEqualSideWaveOffset = (idx, frac01, side) => {
-        const u = idx / Math.max(1, scr.length - 1);
-        const equalWaveMod = 0.86 + 0.14 * Math.sin(u * Math.PI * 6);
-        return maxHalfWidthPx * frac01 * equalWaveMod * side;
+      // দুপাশে সমহারে ও মসৃণভাবে ছড়ানো ঢেউ (কোনো কোণা, বর্গাকার বা প্রান্তিক বাক্স রেখা নেই)
+      const getUniformWaveOffset = (idx, frac01, side) => {
+        const u = cumDist[idx] / totalPxLen;
+        // খালের দুই প্রান্তে মসৃণভাবে শূন্যে মিশে যাওয়া এবং মাঝজুড়ে সমহারের তরঙ্গ বিস্তার
+        const endTaper = Math.sin(Math.PI * u);
+        const uniformWave = 0.84 + 0.16 * Math.sin(u * Math.PI * 8);
+        return maxHalfWidthPx * frac01 * uniformWave * endTaper * side;
       };
 
-      const bandSteps = 12;
       geoCtx.save();
       geoCtx.lineJoin = 'round';
       geoCtx.lineCap = 'round';
 
-      // দুপাশে সমান গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি কালি স্তর (কেন্দ্র থেকে ০.২ কিমি প্রান্তে ধীরে ধীরে স্বচ্ছ)
-      for (let b = 1; b <= bandSteps; b++) {
-        const rInner = (b - 1) / bandSteps;
-        const rOuter = b / bandSteps;
-        const edgeFade = Math.pow(1 - rOuter, 1.35);
-        const alpha = (0.04 + edgeFade * 0.24) * reveal01;
+      // ১. কোনো বর্গাকার ব্লক ছাড়াই সমহারে ফিকে হওয়া মসৃণ গ্র্যাডিয়েন্ট ট্রান্সপারেন্সি ফিল (২৪টি অতি-সূক্ষ্ম ঢেউ স্তরে)
+      const gradientSlices = 24;
+      for (let b = 1; b <= gradientSlices; b++) {
+        const rInner = (b - 1) / gradientSlices;
+        const rOuter = b / gradientSlices;
+        const rMid = (rInner + rOuter) * 0.5;
+        // খালের কেন্দ্র থেকে দুপাশে ০.২ কিমি পর্যন্ত সমহারে মসৃণ ট্রান্সপারেন্সি ক্ষয়
+        const alpha = Math.pow(1 - rMid, 1.55) * 0.16 * reveal01;
+        if (alpha <= 0.0015) continue;
 
         [1, -1].forEach((side) => {
-          const innerPts = [];
-          const outerPts = [];
-          for (let i = 0; i < scr.length; i++) {
-            const dIn = getEqualSideWaveOffset(i, rInner, side);
-            const dOut = getEqualSideWaveOffset(i, rOuter, side);
-            innerPts.push({ x: scr[i].x + normals[i].nx * dIn, y: scr[i].y + normals[i].ny * dIn });
-            outerPts.push({ x: scr[i].x + normals[i].nx * dOut, y: scr[i].y + normals[i].ny * dOut });
-          }
-
           geoCtx.beginPath();
-          geoCtx.moveTo(innerPts[0].x, innerPts[0].y);
-          for (let i = 1; i < innerPts.length; i++) geoCtx.lineTo(innerPts[i].x, innerPts[i].y);
-          for (let i = outerPts.length - 1; i >= 0; i--) geoCtx.lineTo(outerPts[i].x, outerPts[i].y);
+          for (let i = 0; i < scr.length; i++) {
+            const dIn = getUniformWaveOffset(i, rInner, side);
+            const px = scr[i].x + normals[i].nx * dIn;
+            const py = scr[i].y + normals[i].ny * dIn;
+            if (i === 0) geoCtx.moveTo(px, py);
+            else geoCtx.lineTo(px, py);
+          }
+          for (let i = scr.length - 1; i >= 0; i--) {
+            const dOut = getUniformWaveOffset(i, rOuter, side);
+            const px = scr[i].x + normals[i].nx * dOut;
+            const py = scr[i].y + normals[i].ny * dOut;
+            geoCtx.lineTo(px, py);
+          }
           geoCtx.closePath();
 
           geoCtx.fillStyle = `rgba(14, 165, 233, ${alpha.toFixed(4)})`;
@@ -979,62 +981,32 @@
         });
       }
 
-      // দুপাশের ০.২ কিমি সমান ওয়েভ বাউন্ডারি রেখা
-      geoCtx.globalAlpha = 0.72 * reveal01;
-      geoCtx.strokeStyle = 'rgba(2, 132, 199, 0.75)';
-      geoCtx.lineWidth = 1.6;
-      geoCtx.setLineDash([7, 5]);
+      // ২. কেবলমাত্র সমহারের সমান্তরাল ঢেউ/ওয়েভ গ্রিড রেখা (কোনো আড়াআড়ি বর্গাকার জাল বা বক্স বর্ডার নেই)
+      const waveGridCount = 5;
+      for (let g = 1; g <= waveGridCount; g++) {
+        const frac = g / waveGridCount;
+        const lineAlpha = (0.58 - frac * 0.34) * reveal01;
+        geoCtx.strokeStyle = `rgba(2, 132, 199, ${Math.max(0.12, lineAlpha).toFixed(3)})`;
+        geoCtx.lineWidth = g === waveGridCount ? 1.45 : 1.05;
 
-      [1, -1].forEach((side) => {
-        geoCtx.beginPath();
-        for (let i = 0; i < scr.length; i++) {
-          const dOuter = getEqualSideWaveOffset(i, 1.0, side);
-          const px = scr[i].x + normals[i].nx * dOuter;
-          const py = scr[i].y + normals[i].ny * dOuter;
-          if (i === 0) geoCtx.moveTo(px, py);
-          else geoCtx.lineTo(px, py);
+        if (g === waveGridCount) {
+          geoCtx.setLineDash([6, 5]);
+        } else {
+          geoCtx.setLineDash([]);
         }
-        geoCtx.stroke();
-      });
 
-      // সমান ওয়েভ লম্বালম্বি গ্রিড লাইন (০.৫ দূরত্ব স্তরে দুপাশে)
-      geoCtx.setLineDash([]);
-      geoCtx.strokeStyle = 'rgba(2, 132, 199, 0.32)';
-      geoCtx.lineWidth = 1.05;
-      [1, -1].forEach((side) => {
-        geoCtx.beginPath();
-        for (let i = 0; i < scr.length; i++) {
-          const dMid = getEqualSideWaveOffset(i, 0.5, side);
-          const px = scr[i].x + normals[i].nx * dMid;
-          const py = scr[i].y + normals[i].ny * dMid;
-          if (i === 0) geoCtx.moveTo(px, py);
-          else geoCtx.lineTo(px, py);
-        }
-        geoCtx.stroke();
-      });
-
-      // আড়াআড়ি আইসোমেট্রিক গ্রিড রিব (খালের কেন্দ্র থেকে দুপাশে সমান ০.২ কিমি পর্যন্ত)
-      geoCtx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
-      geoCtx.lineWidth = 1.15;
-      const stepIdx = Math.max(2, Math.floor(scr.length / 10));
-      for (let i = 0; i < scr.length; i += stepIdx) {
-        const dL = getEqualSideWaveOffset(i, 1.0, 1);
-        const dR = getEqualSideWaveOffset(i, 1.0, -1);
-        geoCtx.beginPath();
-        geoCtx.moveTo(scr[i].x + normals[i].nx * dL, scr[i].y + normals[i].ny * dL);
-        geoCtx.lineTo(scr[i].x + normals[i].nx * dR, scr[i].y + normals[i].ny * dR);
-        geoCtx.stroke();
+        [1, -1].forEach((side) => {
+          geoCtx.beginPath();
+          for (let i = 0; i < scr.length; i++) {
+            const dWave = getUniformWaveOffset(i, frac, side);
+            const px = scr[i].x + normals[i].nx * dWave;
+            const py = scr[i].y + normals[i].ny * dWave;
+            if (i === 0) geoCtx.moveTo(px, py);
+            else geoCtx.lineTo(px, py);
+          }
+          geoCtx.stroke();
+        });
       }
-
-      // দুই প্রান্তের সীমানা ক্যাপ রেখা
-      [0, scr.length - 1].forEach((endIdx) => {
-        const dL = getEqualSideWaveOffset(endIdx, 1.0, 1);
-        const dR = getEqualSideWaveOffset(endIdx, 1.0, -1);
-        geoCtx.beginPath();
-        geoCtx.moveTo(scr[endIdx].x + normals[endIdx].nx * dL, scr[endIdx].y + normals[endIdx].ny * dL);
-        geoCtx.lineTo(scr[endIdx].x + normals[endIdx].nx * dR, scr[endIdx].y + normals[endIdx].ny * dR);
-        geoCtx.stroke();
-      });
 
       geoCtx.restore();
 
@@ -1062,8 +1034,8 @@
 
         hudCtx.save();
         hudCtx.globalAlpha = Math.min(1, (reveal01 - 0.35) / 0.65);
-        hudCtx.strokeStyle = 'rgba(2, 132, 199, 0.85)';
-        hudCtx.lineWidth = 1.4;
+        hudCtx.strokeStyle = 'rgba(2, 132, 199, 0.82)';
+        hudCtx.lineWidth = 1.35;
         hudCtx.setLineDash([4, 4]);
         hudCtx.beginPath();
         hudCtx.moveTo(leftLabelPt.x, leftLabelPt.y);
@@ -1074,7 +1046,7 @@
         [leftLabelPt, rightLabelPt].forEach((lp) => {
           hudCtx.fillStyle = '#0284c7';
           hudCtx.beginPath();
-          hudCtx.arc(lp.x, lp.y, 3, 0, Math.PI * 2);
+          hudCtx.arc(lp.x, lp.y, 2.8, 0, Math.PI * 2);
           hudCtx.fill();
 
           hudCtx.font = '700 10.5px system-ui, -apple-system, sans-serif';
