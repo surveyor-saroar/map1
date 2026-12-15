@@ -256,10 +256,11 @@
       via4CalloutSec: 5.0,
       extraStepwiseSpreadSec: 18.0, // 37.0s থেকে 55.0s পর্যন্ত
 
-      // 40-55 সেকেন্ড পর্যন্ত রোটেশন -51.0° থেকে 130.9° হয়ে আবার বিপরীত দিকে ফিরবে এবং চলমান থাকবে
+      // 40.0s থেকে রোটেশন (-51.0° -> 130.9° -> -51.0°) ৩ বার ক্রমান্বয়ে ধীরে ধীরে সম্পন্ন হবে
       rotOscStartSec: 40.0,
-      rotOscPeriodSec: 15.0, // 40s -> 55s (15s পূর্ণ চক্র: যাওয়া 7.5s + ফিরে আসা 7.5s)
       rotOscPeakDeg: 130.9,
+      // ১ম চক্র: 15.0s (40s-55s), ২য় চক্র: 22.0s (55s-77s), ৩য় চক্র: 30.0s (77s-107s)
+      rotOscCycleDurations: [15.0, 22.0, 30.0],
 
       // 50-55 সেকেন্ডে শেষ পয়েন্ট (POINT_3) স্ক্রিনের সেন্টার পজিশনে থাকবে
       endCenterStartSec: 48.0,
@@ -310,6 +311,8 @@
     const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;                // 32.0s
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;             // 37.0s
     const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec; // 55.0s
+    const TOTAL_ROT_OSC_SEC = CONFIG.rotOscCycleDurations.reduce((a, b) => a + b, 0); // 67.0s (40.0s -> 107.0s)
+    const FULL_SEQUENCE_END_SEC = CONFIG.rotOscStartSec + TOTAL_ROT_OSC_SEC;      // 107.0s
 
     const C1_START = 0.4, C1_END = 5.0;
     const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
@@ -525,7 +528,6 @@
     const step2ControlNodes = ROUTE_NODES.slice(3, 8);
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(step2ControlNodes, 24));
 
-    // শেষ পয়েন্ট (পয়েন্ট ৩) থেকে ভায়া ৫ হয়ে ভায়া ৪ পর্যন্ত পথ
     const returnBackControlNodes = [
       ROUTE_NODES[7], // পয়েন্ট ৩ (শেষ ট্রিম পয়েন্ট)
       ROUTE_NODES[6], // ভায়া ৫
@@ -656,7 +658,6 @@
         };
       }
 
-      // 37.0s থেকে 55.0s পর্যন্ত টাইল গ্রিড প্রসারণ এবং 48.0s->50.0s-এ শেষ পয়েন্ট (POINT_3)-কে স্ক্রিনের সেন্টারে আনা
       const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
       const stepwiseSpread01 = CONFIG.extraStepwiseSpreadSec > 0
         ? Math.max(0, Math.min(1, extraElapsed / CONFIG.extraStepwiseSpreadSec))
@@ -1488,8 +1489,9 @@
     let point3WaveAlpha = 0;
 
     function updateTelemetry(currentElapsedSec) {
-      const displayTime = Math.min(TOTAL_DURATION_SEC, currentElapsedSec);
-      telTime.textContent = `${displayTime.toFixed(1)}s / ${TOTAL_DURATION_SEC.toFixed(1)}s`;
+      const displayTime = Math.min(FULL_SEQUENCE_END_SEC, currentElapsedSec);
+      const maxLabelSec = currentElapsedSec <= TOTAL_DURATION_SEC ? TOTAL_DURATION_SEC : FULL_SEQUENCE_END_SEC;
+      telTime.textContent = `${displayTime.toFixed(1)}s / ${maxLabelSec.toFixed(1)}s`;
       telRemain.textContent = `${(currentRemainingMeters / 1000).toFixed(3)} কিমিঃ`;
       const targetPt = currentHeadPt || POINT_1;
       telCoord.textContent = `${targetPt.lat.toFixed(5)}, ${targetPt.lng.toFixed(5)}`;
@@ -1610,21 +1612,35 @@
       cam.posZ = CONFIG.initialPosZ;
     }
 
-    // 40-55 সেকেন্ড পর্যন্ত একবার 130.9°-এ যাবে এবং তার বিপরীতে আবার পূর্ব পজিশনে (-51.0°) ফিরে আসবে (চলমান চক্র)
-    function computeOscillatingRotation(tSec) {
+    // 40.0s থেকে রোটেশন (-51.0° -> 130.9° -> -51.0°) ৩ বার ক্রমান্বয়ে ধীরে ধীরে সম্পন্ন হবে
+    // ১ম চক্র: 15.0s (40.0s - 55.0s)
+    // ২য় চক্র: 22.0s (55.0s - 77.0s)
+    // ৩য় চক্র: 30.0s (77.0s - 107.0s)
+    // এরপর -51.0° পজিশনে স্থির থাকবে
+    function computeThreeStepSlowingRotation(tSec) {
       const baseRot = CONFIG.returnLightRotDeg; // -51.0°
       const peakRot = CONFIG.rotOscPeakDeg;     // 130.9°
-      const cycleElapsed = Math.max(0, tSec - CONFIG.rotOscStartSec);
-      const halfPeriod = CONFIG.rotOscPeriodSec * 0.5; // 7.5s যাওয়া + 7.5s ফিরে আসা = 15s (40s -> 55s)
-      const phaseInCycle = cycleElapsed % CONFIG.rotOscPeriodSec;
+      const oscElapsed = Math.max(0, tSec - CONFIG.rotOscStartSec);
 
-      let u = 0;
-      if (phaseInCycle <= halfPeriod) {
-        u = easeInOutCubic(phaseInCycle / halfPeriod);
-      } else {
-        u = easeInOutCubic(1 - (phaseInCycle - halfPeriod) / halfPeriod);
+      let accStart = 0;
+      for (let i = 0; i < CONFIG.rotOscCycleDurations.length; i++) {
+        const dur = CONFIG.rotOscCycleDurations[i];
+        if (oscElapsed <= accStart + dur) {
+          const localTime = oscElapsed - accStart;
+          const halfDur = dur * 0.5;
+          let u = 0;
+          if (localTime <= halfDur) {
+            u = easeInOutCubic(localTime / halfDur);
+          } else {
+            u = easeInOutCubic(1 - (localTime - halfDur) / halfDur);
+          }
+          return baseRot + (peakRot - baseRot) * u;
+        }
+        accStart += dur;
       }
-      return baseRot + (peakRot - baseRot) * u;
+
+      // ৩ বার পূর্ণ হওয়ার পর মূল পজিশনে (-51.0°) স্থির
+      return baseRot;
     }
 
     function stepFrame(ts) {
@@ -1723,9 +1739,9 @@
           cam.posZ = CONFIG.returnPosZ;
           cam.rotZ = CONFIG.returnLightRotDeg;
         } else {
-          // 40-55 সেকেন্ড পর্যন্ত 130.9° এতে যাবে এবং আবার বিপরীত পজিশনে ফিরে আসবে (চলমান)
+          // 40.0s থেকে ৩ বার ক্রমান্বয়ে ধীরে ধীরে (-51.0° -> 130.9° -> -51.0°)
           cam.posZ = CONFIG.returnPosZ;
-          cam.rotZ = computeOscillatingRotation(continuousTime);
+          cam.rotZ = computeThreeStepSlowingRotation(continuousTime);
         }
 
         cam.tiltX = CONFIG.tiltDeg;
@@ -1756,7 +1772,7 @@
     document.getElementById('replayBtn').addEventListener('click', restart);
     document.getElementById('fullBtn').addEventListener('click', () => {
       elapsed = TOTAL_DURATION_SEC;
-      continuousTime = TOTAL_DURATION_SEC;
+      continuousTime = FULL_SEQUENCE_END_SEC;
       drawnPathPts = FULL_CANAL_PATH;
       currentHeadPt = POINT_3;
       isStayingAtPoint1 = false;
