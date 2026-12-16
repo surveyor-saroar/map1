@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Three Cards with Grey Corner Frame Brackets</title>
+  <title>OpenStreetMap - Sweep Text, 70% Yellow Badge & Screen Touch Toggle</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -14,8 +14,10 @@
     #stage {
       position: relative; width: 100vw; height: 100vh;
       overflow: hidden; background: #e5e3df;
-      cursor: crosshair;
+      cursor: pointer;
       perspective: 1400px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
     #stage.dragging { cursor: grabbing; }
 
@@ -118,7 +120,7 @@
       background: transparent;
     }
 
-    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড ও চার কোণায় গ্রে ফ্রেম ব্র্যাকেট */
+    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন সলিড কালো বর্ডার */
     .formula-left-zone,
     .inner-mini-card {
       position: relative;
@@ -126,42 +128,15 @@
       flex-direction: column;
       justify-content: space-between;
       min-height: 92px;
-      padding: 11px 6px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 10px 6px;
       border-radius: 8px;
       background: transparent;
-      border: none;
+      border: 1px solid #0f172a;
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
-    }
-
-    /* চার কোণায় গ্রে (#475569) ফ্রেম ব্র্যাকেট (টপ-লেফট ও টপ-রাইট) */
-    .formula-left-zone::before,
-    .inner-mini-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 8px;
-      pointer-events: none;
-      background:
-        linear-gradient(#475569, #475569) top left / 10px 1.6px no-repeat,
-        linear-gradient(#475569, #475569) top left / 1.6px 10px no-repeat,
-        linear-gradient(#475569, #475569) top right / 10px 1.6px no-repeat,
-        linear-gradient(#475569, #475569) top right / 1.6px 10px no-repeat;
-    }
-
-    /* চার কোণায় গ্রে (#475569) ফ্রেম ব্র্যাকেট (বটম-লেফট ও বটম-রাইট) */
-    .formula-left-zone::after,
-    .inner-mini-card::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 8px;
-      pointer-events: none;
-      background:
-        linear-gradient(#475569, #475569) bottom left / 10px 1.6px no-repeat,
-        linear-gradient(#475569, #475569) bottom left / 1.6px 10px no-repeat,
-        linear-gradient(#475569, #475569) bottom right / 10px 1.6px no-repeat,
-        linear-gradient(#475569, #475569) bottom right / 1.6px 10px no-repeat;
     }
 
     .formula-left-zone {
@@ -174,24 +149,44 @@
       grid-column: span 1;
       align-items: center;
       text-align: center;
+      padding: 10px 4px;
     }
 
-    /* তিনটি কার্ডের উপরের টাইটেল — হলুদ ব্যাকগ্রাউন্ড ৫০% বাড়ানো হয়েছে (#facc15) */
+    /* বাম ও ডানের সব কার্ডের উপরের ট্যাগের হলুদ হাইলাইট ৩০% ট্রান্সপারেন্ট (70% অপাসিটি) */
     .card-top-badge {
       display: inline-block;
-      background: #facc15;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(250, 204, 21, 0.70);
       color: #0f172a;
-      font-size: 12.9px;
+      font-size: 12.2px;
       font-weight: 800;
-      padding: 3px 9px;
+      padding: 3px 8px;
       border-radius: 6px;
       text-shadow: none;
       line-height: 1.2;
       white-space: nowrap;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
     }
 
-    /* নিচের লেখাগুলো সম্পূর্ণ ট্রান্সপারেন্ট ব্যাকগ্রাউন্ডে — কোনো হলুদ রঙ নেই */
+    .inner-mini-card .card-top-badge {
+      font-size: 10.6px;
+      padding: 3px 5px;
+      letter-spacing: -0.2px;
+    }
+
+    /* বাম বক্সের নিচের লেখাগুলোর বাম থেকে ডানে সুইপ অ্যানিমেশন */
+    .formula-sweep-line {
+      display: block;
+      width: 100%;
+      clip-path: inset(0% 100% 0% 0%);
+      -webkit-clip-path: inset(0% 100% 0% 0%);
+      transform: translate3d(-12px, 0, 0);
+      opacity: 0;
+      will-change: clip-path, transform, opacity;
+    }
+
     .formula-math-main {
       font-size: 9.8px;
       font-weight: 800;
@@ -210,12 +205,13 @@
     }
 
     .inner-mini-val {
-      font-size: 11.2px;
+      font-size: 10.8px;
       font-weight: 900;
       color: #0f172a;
       background: transparent;
       line-height: 1.15;
       margin-top: 4px;
+      max-width: 100%;
     }
 
     .inner-mini-sub {
@@ -224,6 +220,7 @@
       color: #0f172a;
       background: transparent;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
+      max-width: 100%;
     }
 
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -238,6 +235,7 @@
 </head>
 <body>
   <div class="top-bar">
+    <button class="btn" id="touchToggleBtn">টাচ: অন</button>
     <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
     <button class="btn" id="zoomOutBtn">- আনজুম</button>
@@ -261,8 +259,8 @@
       <div class="single-card-grid">
         <div class="formula-left-zone">
           <span class="card-top-badge">সূত্র ১ কিলোমিটার</span>
-          <div class="formula-math-main">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
-          <div class="formula-math-sub">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+          <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
@@ -281,8 +279,8 @@
       <div class="single-card-grid">
         <div class="formula-left-zone">
           <span class="card-top-badge">সূত্র ১ কিলোমিটার</span>
-          <div class="formula-math-main">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
-          <div class="formula-math-sub">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+          <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
@@ -350,6 +348,7 @@
       calcCardEndSec: 55.0,
       calcStepIntervalSec: 7.0,
       calcSlideTransitionSec: 0.72,
+      leftSweepWindowSec: 5.0,
 
       rotOscStartSec: 35.0,
       rotOscEndSec: 55.0,
@@ -421,6 +420,25 @@
     const calcSlideDeckA = document.getElementById('calcSlideDeckA');
     const calcSlideDeckB = document.getElementById('calcSlideDeckB');
     const slideDecks = [calcSlideDeckA, calcSlideDeckB];
+
+    /* স্ক্রিন টাচ অন/অফ স্টেট */
+    let screenTouchEnabled = true;
+    let animationPausedByTouch = false;
+    const touchToggleBtn = document.getElementById('touchToggleBtn');
+
+    function setScreenTouchEnabled(enabled) {
+      screenTouchEnabled = enabled;
+      if (!enabled) {
+        animationPausedByTouch = false;
+      }
+      touchToggleBtn.textContent = screenTouchEnabled ? 'টাচ: অন' : 'টাচ: অফ';
+      touchToggleBtn.classList.toggle('active', screenTouchEnabled);
+    }
+
+    touchToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setScreenTouchEnabled(!screenTouchEnabled);
+    });
 
     function createSvgPinElement(place) {
       const wrap = document.createElement('div');
@@ -624,6 +642,39 @@
       deck.style.filter = 'none';
     }
 
+    /* বাম পাশের বক্সের নিচের অংশগুলো ১-৫ সেকেন্ডের মধ্যে ক্রমান্বয়ে বাম থেকে ডানে সুইপ অ্যানিমেশন */
+    function updateLeftBoxSweep(deck, stepElapsed, isActiveDeck) {
+      const lines = deck.querySelectorAll('.formula-sweep-line');
+      if (!lines.length) return;
+
+      if (!isActiveDeck) {
+        lines.forEach((el) => {
+          el.style.clipPath = 'inset(0% 100% 0% 0%)';
+          el.style.webkitClipPath = 'inset(0% 100% 0% 0%)';
+          el.style.transform = 'translate3d(-12px, 0, 0)';
+          el.style.opacity = '0';
+        });
+        return;
+      }
+
+      const totalSweepWindow = CONFIG.leftSweepWindowSec;
+      const count = lines.length;
+      const lineDur = totalSweepWindow / count;
+
+      lines.forEach((el, idx) => {
+        const startAt = idx * lineDur;
+        const rawP = Math.max(0, Math.min(1, (stepElapsed - startAt) / lineDur));
+        const eased = easeOutQuart(rawP);
+        const rightInset = ((1 - eased) * 100).toFixed(1);
+        const xShift = ((1 - eased) * -12).toFixed(1);
+
+        el.style.clipPath = `inset(0% ${rightInset}% 0% 0%)`;
+        el.style.webkitClipPath = `inset(0% ${rightInset}% 0% 0%)`;
+        el.style.transform = `translate3d(${xShift}px, 0, 0)`;
+        el.style.opacity = eased.toFixed(3);
+      });
+    }
+
     function applyEnterFx(deck, preset, p, endFade) {
       const easeP = easeOutQuart(p);
       resetDeckFx(deck);
@@ -711,6 +762,7 @@
           d.style.opacity = '0';
           d.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
           resetDeckFx(d);
+          updateLeftBoxSweep(d, 0, false);
         });
         return;
       }
@@ -749,6 +801,9 @@
         prevDeck.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
         resetDeckFx(prevDeck);
       }
+
+      updateLeftBoxSweep(activeDeck, stepElapsed, true);
+      updateLeftBoxSweep(prevDeck, 0, false);
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
@@ -872,7 +927,7 @@
       cam.lng = newCenterGeo.lng;
     }
 
-    const mouse = { dragging: false, lastX: 0, lastY: 0 };
+    const mouse = { dragging: false, moved: false, downX: 0, downY: 0, lastX: 0, lastY: 0 };
 
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -881,8 +936,10 @@
 
     stage.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
-      autoCameraActive = false;
       mouse.dragging = true;
+      mouse.moved = false;
+      mouse.downX = e.clientX;
+      mouse.downY = e.clientY;
       mouse.lastX = e.clientX;
       mouse.lastY = e.clientY;
       stage.classList.add('dragging');
@@ -892,9 +949,14 @@
       if (!mouse.dragging) return;
       const dx = e.clientX - mouse.lastX;
       const dy = e.clientY - mouse.lastY;
+      if (Math.hypot(e.clientX - mouse.downX, e.clientY - mouse.downY) > 5) {
+        mouse.moved = true;
+        autoCameraActive = false;
+      }
       mouse.lastX = e.clientX;
       mouse.lastY = e.clientY;
 
+      if (!mouse.moved) return;
       const rad = (-cam.rotZ * Math.PI) / 180;
       const rdx = dx * Math.cos(rad) - dy * Math.sin(rad);
       const rdy = dx * Math.sin(rad) + dy * Math.cos(rad);
@@ -906,8 +968,34 @@
     });
 
     window.addEventListener('mouseup', () => {
+      const wasClick = mouse.dragging && !mouse.moved;
       mouse.dragging = false;
       stage.classList.remove('dragging');
+      if (wasClick && screenTouchEnabled) {
+        animationPausedByTouch = !animationPausedByTouch;
+        lastTs = performance.now();
+      }
+    });
+
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      mouse.moved = false;
+      mouse.downX = e.touches[0].clientX;
+      mouse.downY = e.touches[0].clientY;
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      if (Math.hypot(e.touches[0].clientX - mouse.downX, e.touches[0].clientY - mouse.downY) > 8) {
+        mouse.moved = true;
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchend', () => {
+      if (!mouse.moved && screenTouchEnabled) {
+        animationPausedByTouch = !animationPausedByTouch;
+        lastTs = performance.now();
+      }
     });
 
     function drawFallbackMapBase(zLevel) {
@@ -1441,6 +1529,7 @@
     function restart() {
       elapsed = 0;
       continuousTime = 0;
+      animationPausedByTouch = false;
       lastTs = performance.now();
       drawnPathPts = [POINT_1];
       currentHeadPt = POINT_1;
@@ -1478,8 +1567,10 @@
 
     function stepFrame(ts) {
       const now = typeof ts === 'number' ? ts : performance.now();
-      const dt = Math.max(0.001, Math.min(0.1, (now - lastTs) / 1000));
+      const rawDt = Math.max(0.001, Math.min(0.1, (now - lastTs) / 1000));
       lastTs = now;
+
+      const dt = (screenTouchEnabled && animationPausedByTouch) ? 0 : rawDt;
 
       continuousTime += dt;
       elapsed = Math.min(TOTAL_DURATION_SEC, continuousTime);
@@ -1560,22 +1651,35 @@
     }
 
     const toggleNodesBtn = document.getElementById('toggleNodesBtn');
-    toggleNodesBtn.addEventListener('click', () => {
+    toggleNodesBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       CONFIG.showNodeMarkers = !CONFIG.showNodeMarkers;
       toggleNodesBtn.textContent = CONFIG.showNodeMarkers ? 'পয়েন্ট ও ভায়া: চালু' : 'পয়েন্ট ও ভায়া: বন্ধ';
       toggleNodesBtn.classList.toggle('active', CONFIG.showNodeMarkers);
     });
 
-    document.getElementById('zoomInBtn').addEventListener('click', () => zoomAtPoint(0.7, vw / 2, vh / 2));
-    document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAtPoint(-0.7, vw / 2, vh / 2));
-    document.getElementById('resetViewBtn').addEventListener('click', () => {
+    document.getElementById('zoomInBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      zoomAtPoint(0.7, vw / 2, vh / 2);
+    });
+    document.getElementById('zoomOutBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      zoomAtPoint(-0.7, vw / 2, vh / 2);
+    });
+    document.getElementById('resetViewBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
       autoCameraActive = false;
       cam.lat = POINT_3.lat; cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.endReturnZoomZ; cam.rotZ = CONFIG.rotOscBaseDeg;
       cam.tiltX = CONFIG.tiltDeg; cam.posZ = CONFIG.returnPosZ;
     });
-    document.getElementById('replayBtn').addEventListener('click', restart);
-    document.getElementById('fullBtn').addEventListener('click', () => {
+    document.getElementById('replayBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      restart();
+    });
+    document.getElementById('fullBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      animationPausedByTouch = false;
       elapsed = TOTAL_DURATION_SEC; continuousTime = TOTAL_DURATION_SEC;
       drawnPathPts = FULL_CANAL_PATH; currentHeadPt = POINT_3;
       isStayingAtPoint1 = false; isStayingAtPoint2 = false;
@@ -1592,6 +1696,7 @@
       updateDynamicCarouselAnimation(TOTAL_DURATION_SEC);
     });
 
+    setScreenTouchEnabled(true);
     restart();
     render(0);
     requestAnimationFrame(stepFrame);
