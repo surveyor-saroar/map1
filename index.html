@@ -87,8 +87,8 @@
       left: 50%;
       bottom: 96px;
       z-index: 22;
-      width: min(86vw, 360px);
-      height: 106px;
+      width: min(88vw, 368px);
+      height: 110px;
       transform: translate3d(-50%, 0, 0);
       pointer-events: none;
       overflow: visible;
@@ -127,11 +127,11 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 92px;
+      min-height: 98px;
       min-width: 0;
       max-width: 100%;
       overflow: hidden;
-      padding: 10px 6px;
+      padding: 8px 6px;
       border-radius: 8px;
       background: transparent;
       border: 1px solid #0f172a;
@@ -149,7 +149,7 @@
       grid-column: span 1;
       align-items: center;
       text-align: center;
-      padding: 10px 4px;
+      padding: 8px 3px;
     }
 
     /* বাম ও ডানের সব কার্ডের উপরের ট্যাগের হলুদ হাইলাইট ৩০% ট্রান্সপারেন্ট (70% অপাসিটি) */
@@ -160,7 +160,7 @@
       text-overflow: ellipsis;
       background: rgba(250, 204, 21, 0.70);
       color: #0f172a;
-      font-size: 12.2px;
+      font-size: 12px;
       font-weight: 800;
       padding: 3px 8px;
       border-radius: 6px;
@@ -171,9 +171,9 @@
     }
 
     .inner-mini-card .card-top-badge {
-      font-size: 10.6px;
-      padding: 3px 5px;
-      letter-spacing: -0.2px;
+      font-size: 9.4px;
+      padding: 3px 4px;
+      letter-spacing: -0.25px;
     }
 
     /* বাম বক্সের নিচের লেখাগুলোর বাম থেকে ডানে সুইপ অ্যানিমেশন */
@@ -204,14 +204,32 @@
       line-height: 1.2;
     }
 
+    /* সংখ্যা ও কিউসেক এককের মাঝখানে পরিষ্কার স্কেল ও ফাঁকা জায়গা */
     .inner-mini-val {
-      font-size: 10.8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      margin: 4px 0 2px;
+      max-width: 100%;
+    }
+
+    .inner-mini-num {
+      display: block;
+      font-size: 11.4px;
       font-weight: 900;
       color: #0f172a;
-      background: transparent;
-      line-height: 1.15;
-      margin-top: 4px;
-      max-width: 100%;
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+
+    .inner-mini-unit {
+      display: block;
+      font-size: 9.8px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
     }
 
     .inner-mini-sub {
@@ -221,6 +239,7 @@
       background: transparent;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
       max-width: 100%;
+      line-height: 1.15;
     }
 
     .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -264,12 +283,18 @@
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
-          <div class="inner-mini-val">১৮.৩৯ কিউসিক</div>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">১৮.৩৯</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
           <div class="inner-mini-sub">৮৬,৪০০ সে.</div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">দৈনিক ৮ ঘণ্টায়</span>
-          <div class="inner-mini-val">৫৫.১৮ কিউসিক</div>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">৫৫.১৮</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
           <div class="inner-mini-sub">২৮,৮০০ সে.</div>
         </div>
       </div>
@@ -284,12 +309,18 @@
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
-          <div class="inner-mini-val">১৮.৩৯ কিউসিক</div>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">১৮.৩৯</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
           <div class="inner-mini-sub">৮৬,৪০০ সে.</div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">দৈনিক ৮ ঘণ্টায়</span>
-          <div class="inner-mini-val">৫৫.১৮ কিউসিক</div>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">৫৫.১৮</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
           <div class="inner-mini-sub">২৮,৮০০ সে.</div>
         </div>
       </div>
