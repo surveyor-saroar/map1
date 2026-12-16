@@ -578,7 +578,11 @@
       steadyScale: 1.55,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
       lilacLeaderColor: '#a855f7',
-      topTitleFontSizePx: 16.5,
+
+      /* উপরের টাইটেল ও 9:16 ফ্রেম মার্জিন স্কেল (ডানে ১ ইঞ্চি ও বামে ১ ইঞ্চি) */
+      topTitleFontSizePx: 19.5,
+      topTitleTrailingRatio: 0.68,
+      frameSideMarginInches: 1.0,
       calloutTitleFontSizePx: 12,
       topOffsetPx: 92,
       yellowBoxHighlight: '#facc15',
@@ -619,9 +623,7 @@
         bgAudio.loop = true;
         bgAudio.preload = 'auto';
         bgAudio.volume = CONFIG.bgMusicVolume;
-        bgAudio.addEventListener('error', () => {
-          // ফাইল না থাকলে নীরবে স্কিপ করবে, অ্যানিমেশন বা SFX ব্যাহত হবে না
-        });
+        bgAudio.addEventListener('error', () => {});
       }
 
       function ensureWebAudio() {
@@ -673,7 +675,6 @@
         return enabled;
       }
 
-      /* SFX লিস্ট আইটেমসমূহ (ভলিউম ব্যাকগ্রাউন্ড মিউজিকের নিচে ব্যালেন্সড) */
       function playTone(type, freqStart, freqEnd, durationSec, gainPeak) {
         const ctx = ensureWebAudio();
         if (!ctx || !masterGain) return;
@@ -697,45 +698,35 @@
 
       const SFX_LIST = {
         borderStart: () => {
-          // বর্ডার লাইন শুরু: নরম লো-মিড সুইপ
           playTone('sine', 240, 390, 0.24, 0.22);
         },
         titleSweep: (lineIdx) => {
-          // ১০ লাইনের প্রতিটি সুইপ: হালকা পপ + সুইপ টোন
           const baseFreq = 460 + (lineIdx % 5) * 35;
           playTone('triangle', baseFreq, baseFreq * 1.25, 0.14, 0.18);
         },
         calloutPop: (calloutIdx) => {
-          // কলআউট ফুটে ওঠা: নরম ডাবল কাইম
           const f = 580 + calloutIdx * 45;
           playTone('sine', f, f * 1.18, 0.16, 0.22);
         },
         canalTrimStart: () => {
-          // খাল ট্রিম শুরু: ওয়াটার ফ্লো সুইপ
           playTone('sine', 210, 440, 0.30, 0.24);
         },
         cardChange: () => {
-          // নিচের কার্ড পরিবর্তন: সূক্ষ্ম স্লাইড টিক
           playTone('triangle', 340, 510, 0.12, 0.15);
         },
         waterBlueShift: () => {
-          // পয়েন্ট ৩-এ নীল রঙ পরিবর্তন: নরম রিং
           playTone('sine', 520, 420, 0.25, 0.20);
         },
         returnFlowStart: () => {
-          // রিটার্ন ফ্লো শুরু: ব্যাকওয়ার্ড সুইপ
           playTone('sine', 430, 250, 0.32, 0.22);
         },
         bufferExpandStart: () => {
-          // বাফার জোন শুরু: স্প্রেড পালস
           playTone('triangle', 280, 480, 0.28, 0.20);
         },
         flowPulseTick: () => {
-          // চলমান প্রবাহের হালকা পালস
           playTone('sine', 310, 350, 0.06, 0.07);
         },
         bufferSpreadTick: () => {
-          // বাফার জোন ছড়িয়ে পড়ার হালকা স্টেপ টিক
           playTone('triangle', 390, 450, 0.07, 0.08);
         }
       };
@@ -1931,36 +1922,83 @@
       hudCtx.restore();
     }
 
-    function drawFastSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, fontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
+    /* 9:16 ফ্রেমের ভেতর ডানে ১ ইঞ্চি ও বামে ১ ইঞ্চি স্কেল বের করার ফাংশন */
+    function get916SafeLineMetrics() {
+      const frame916W = Math.min(vw, (vh * 9) / 16);
+      const oneInchScalePx = Math.min(96, frame916W * 0.175);
+      const safeLineW = Math.max(180, frame916W - oneInchScalePx * 2);
+      const frameLeft = (vw - frame916W) * 0.5;
+      return {
+        frame916W,
+        oneInchScalePx,
+        safeLineW,
+        safeLeftX: frameLeft + oneInchScalePx,
+        safeRightX: frameLeft + frame916W - oneInchScalePx
+      };
+    }
+
+    /* প্রথম ৩টি শব্দ বড় ও বোল্ড এবং হাইলাইটের পরের ছোট শব্দগুলো সব একই সাইজের ফন্টে */
+    function drawFastSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, baseFontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
       if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
       const fAlpha = Math.max(0, Math.min(1, fadeAlpha));
       const words = titleText.trim().split(/\s+/);
-      if (words.length === 0) return;
+      const n = words.length;
+      if (n === 0) return;
+
+      const boldLeadCount = 3;
+      const trailingRatio = CONFIG.topTitleTrailingRatio;
+      const { safeLineW } = get916SafeLineMetrics();
+
+      const measureLineWithLeadSize = (leadSize) => {
+        const trailSize = leadSize * trailingRatio;
+        const styles = words.map((_, i) =>
+          i < boldLeadCount
+            ? { size: leadSize, weight: 900 }
+            : { size: trailSize, weight: 700 }
+        );
+        const widths = words.map((w, i) => {
+          const st = styles[i];
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          return ctx.measureText(w).width;
+        });
+        const spaces = words.map((_, i) => {
+          const st = styles[i];
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          return ctx.measureText(' ').width * 1.12;
+        });
+        const total =
+          widths.reduce((sum, w) => sum + w, 0) +
+          spaces.slice(0, Math.max(0, n - 1)).reduce((sum, sp) => sum + sp, 0);
+        return { leadSize, styles, widths, spaces, total };
+      };
+
+      let layout = measureLineWithLeadSize(baseFontSizePx);
+      if (layout.total > safeLineW && layout.total > 0) {
+        const fitScale = Math.max(0.58, safeLineW / layout.total);
+        layout = measureLineWithLeadSize(baseFontSizePx * fitScale);
+      }
+
+      const { leadSize, styles: wordStyles, widths: wordWidths, spaces: spaceWidths, total: totalWidth } = layout;
 
       ctx.save();
       ctx.globalAlpha = fAlpha;
-      ctx.font = `800 ${fontSizePx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.lineJoin = 'round';
-
-      const spaceW = ctx.measureText(' ').width * 1.15;
-      const wordWidths = words.map((w) => ctx.measureText(w).width);
-      const totalWidth = wordWidths.reduce((sum, w) => sum + w, 0) + spaceW * (words.length - 1);
 
       let startX = anchorX;
       if (alignMode === 'center') startX = anchorX - totalWidth / 2;
       else if (alignMode === 'right') startX = anchorX - totalWidth;
 
       let curX = startX;
-      const n = words.length;
-      const strokeW = Math.max(2.4, fontSizePx * 0.14);
 
       for (let i = 0; i < n; i++) {
         const word = words[i];
         const wWidth = wordWidths[i];
+        const st = wordStyles[i];
         const isLastWord = i === n - 1 && highlightLastWordAsBox;
+        const strokeW = Math.max(2.0, st.size * 0.14);
 
         const sliceStart = (i / n) * 0.52;
         const sliceEnd = sliceStart + 0.36;
@@ -1969,8 +2007,9 @@
 
         if (easeT > 0.005) {
           ctx.save();
-          const clipTop = baselineY - fontSizePx * 1.35;
-          const clipHeight = fontSizePx * 1.65;
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          const clipTop = baselineY - leadSize * 1.38;
+          const clipHeight = leadSize * 1.68;
           const sweepXOffset = (1 - easeT) * -14;
 
           ctx.beginPath();
@@ -1982,7 +2021,7 @@
           if (isLastWord) {
             const padX = 4;
             ctx.fillStyle = CONFIG.yellowBoxHighlight;
-            ctx.fillRect(curX - padX, baselineY - fontSizePx * 1.05, (wWidth + padX * 2) * easeT, fontSizePx * 1.16);
+            ctx.fillRect(curX - padX, baselineY - st.size * 1.06, (wWidth + padX * 2) * easeT, st.size * 1.18);
             ctx.fillStyle = '#0f172a';
             ctx.fillText(word, curX + sweepXOffset, baselineY);
           } else {
@@ -1994,7 +2033,7 @@
           }
           ctx.restore();
         }
-        curX += wWidth + spaceW;
+        curX += wWidth + (i < n - 1 ? spaceWidths[i] : 0);
       }
       ctx.restore();
     }
