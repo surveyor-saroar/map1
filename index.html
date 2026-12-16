@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Full 0-55s Animated Canal & 10-Line Synced Titles</title>
+  <title>OpenStreetMap - Full 0-55s Animated Canal, 10-Line Titles & Audio</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -292,6 +292,7 @@
 </head>
 <body>
   <div class="top-bar">
+    <button class="btn active" id="audioToggleBtn">সাউন্ড: অন</button>
     <button class="btn" id="touchToggleBtn">টাচ: অন</button>
     <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
     <button class="btn" id="zoomInBtn">+ জুম</button>
@@ -546,6 +547,11 @@
       endCenterArriveSec: 50.0,
       bufferHalfWidthMeters: 400,
 
+      /* অডিও কনফিগারেশন (backgroundmusic.mp3 = 50% ভলিউম, বাকি SFX অ্যাডজাস্টকৃত) */
+      bgMusicSrc: 'backgroundmusic.mp3',
+      bgMusicVolume: 0.50,
+      sfxMasterGain: 0.24,
+
       tileSize: 256,
       osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       canalWhiteWidth: 8.5,
@@ -595,6 +601,211 @@
     const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
     const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
 
+    /* =====================================================================
+       অডিও ইঞ্জিন: backgroundmusic.mp3 (50% ভলিউম) + সিঙ্ক করা SFX লিস্ট
+       ===================================================================== */
+    const SoundManager = (() => {
+      let enabled = true;
+      let bgAudio = null;
+      let audioCtx = null;
+      let masterGain = null;
+      let lastFlowTickAt = -999;
+      let lastBufferTickAt = -999;
+      const triggeredCues = new Set();
+
+      function initBgMusic() {
+        if (bgAudio) return;
+        bgAudio = new Audio(CONFIG.bgMusicSrc);
+        bgAudio.loop = true;
+        bgAudio.preload = 'auto';
+        bgAudio.volume = CONFIG.bgMusicVolume;
+        bgAudio.addEventListener('error', () => {
+          // ফাইল না থাকলে নীরবে স্কিপ করবে, অ্যানিমেশন বা SFX ব্যাহত হবে না
+        });
+      }
+
+      function ensureWebAudio() {
+        if (!enabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = CONFIG.sfxMasterGain;
+          masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function syncBgMusicState(isPaused) {
+        initBgMusic();
+        if (!bgAudio) return;
+        bgAudio.volume = CONFIG.bgMusicVolume;
+        if (!enabled || isPaused) {
+          bgAudio.pause();
+          return;
+        }
+        const playPromise = bgAudio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {});
+        }
+      }
+
+      function unlockAndPlay(isPaused = false) {
+        ensureWebAudio();
+        syncBgMusicState(isPaused);
+      }
+
+      function setEnabled(val, isPaused = false) {
+        enabled = Boolean(val);
+        if (enabled) {
+          ensureWebAudio();
+          syncBgMusicState(isPaused);
+        } else if (bgAudio) {
+          bgAudio.pause();
+        }
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      /* SFX লিস্ট আইটেমসমূহ (ভলিউম ব্যাকগ্রাউন্ড মিউজিকের নিচে ব্যালেন্সড) */
+      function playTone(type, freqStart, freqEnd, durationSec, gainPeak) {
+        const ctx = ensureWebAudio();
+        if (!ctx || !masterGain) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durationSec);
+        }
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.02, durationSec * 0.2));
+        g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + durationSec + 0.02);
+      }
+
+      const SFX_LIST = {
+        borderStart: () => {
+          // বর্ডার লাইন শুরু: নরম লো-মিড সুইপ
+          playTone('sine', 240, 390, 0.24, 0.22);
+        },
+        titleSweep: (lineIdx) => {
+          // ১০ লাইনের প্রতিটি সুইপ: হালকা পপ + সুইপ টোন
+          const baseFreq = 460 + (lineIdx % 5) * 35;
+          playTone('triangle', baseFreq, baseFreq * 1.25, 0.14, 0.18);
+        },
+        calloutPop: (calloutIdx) => {
+          // কলআউট ফুটে ওঠা: নরম ডাবল কাইম
+          const f = 580 + calloutIdx * 45;
+          playTone('sine', f, f * 1.18, 0.16, 0.22);
+        },
+        canalTrimStart: () => {
+          // খাল ট্রিম শুরু: ওয়াটার ফ্লো সুইপ
+          playTone('sine', 210, 440, 0.30, 0.24);
+        },
+        cardChange: () => {
+          // নিচের কার্ড পরিবর্তন: সূক্ষ্ম স্লাইড টিক
+          playTone('triangle', 340, 510, 0.12, 0.15);
+        },
+        waterBlueShift: () => {
+          // পয়েন্ট ৩-এ নীল রঙ পরিবর্তন: নরম রিং
+          playTone('sine', 520, 420, 0.25, 0.20);
+        },
+        returnFlowStart: () => {
+          // রিটার্ন ফ্লো শুরু: ব্যাকওয়ার্ড সুইপ
+          playTone('sine', 430, 250, 0.32, 0.22);
+        },
+        bufferExpandStart: () => {
+          // বাফার জোন শুরু: স্প্রেড পালস
+          playTone('triangle', 280, 480, 0.28, 0.20);
+        },
+        flowPulseTick: () => {
+          // চলমান প্রবাহের হালকা পালস
+          playTone('sine', 310, 350, 0.06, 0.07);
+        },
+        bufferSpreadTick: () => {
+          // বাফার জোন ছড়িয়ে পড়ার হালকা স্টেপ টিক
+          playTone('triangle', 390, 450, 0.07, 0.08);
+        }
+      };
+
+      function triggerOnce(key, fn) {
+        if (!enabled || triggeredCues.has(key)) return;
+        triggeredCues.add(key);
+        fn();
+      }
+
+      function resetCues() {
+        triggeredCues.clear();
+        lastFlowTickAt = -999;
+        lastBufferTickAt = -999;
+      }
+
+      function updateTimelineAudio(elapsedSec, isPaused) {
+        syncBgMusicState(isPaused);
+        if (!enabled || isPaused) return;
+
+        if (elapsedSec >= CONFIG.borderTrimStartSec + 0.05) {
+          triggerOnce('borderStart', SFX_LIST.borderStart);
+        }
+
+        TOP_TITLE_TIMELINE.forEach((item, idx) => {
+          if (elapsedSec >= item.sweepStart) {
+            triggerOnce(`title_${item.lineNo}_${idx}`, () => SFX_LIST.titleSweep(idx));
+          }
+        });
+
+        if (elapsedSec >= C1_START) triggerOnce('callout1', () => SFX_LIST.calloutPop(1));
+        if (elapsedSec >= T_P1_END) triggerOnce('canalTrim', SFX_LIST.canalTrimStart);
+        if (elapsedSec >= C2_START) triggerOnce('callout2', () => SFX_LIST.calloutPop(2));
+        if (elapsedSec >= T_P3_ARRIVE) triggerOnce('waterShift', SFX_LIST.waterBlueShift);
+        if (elapsedSec >= C3_START) triggerOnce('callout3', () => SFX_LIST.calloutPop(3));
+        if (elapsedSec >= T_P3_END) triggerOnce('returnStart', SFX_LIST.returnFlowStart);
+        if (elapsedSec >= C4_START) triggerOnce('callout4', () => SFX_LIST.calloutPop(4));
+        if (elapsedSec >= T_VIA4_CALLOUT_END) triggerOnce('bufferStart', SFX_LIST.bufferExpandStart);
+
+        if (elapsedSec >= CONFIG.calcCardStartSec && elapsedSec <= CONFIG.calcCardEndSec) {
+          const stepIdx = Math.floor((elapsedSec - CONFIG.calcCardStartSec) / CONFIG.calcStepIntervalSec);
+          triggerOnce(`card_step_${stepIdx}`, SFX_LIST.cardChange);
+        }
+
+        const isActiveTrimming =
+          (elapsedSec > T_P1_END && elapsedSec < T_P2_ARRIVE) ||
+          (elapsedSec > T_P2_END && elapsedSec < T_P3_ARRIVE) ||
+          (elapsedSec > T_P3_END && elapsedSec < T_VIA4_ARRIVE);
+
+        if (isActiveTrimming && elapsedSec - lastFlowTickAt >= 0.85) {
+          lastFlowTickAt = elapsedSec;
+          SFX_LIST.flowPulseTick();
+        }
+
+        if (elapsedSec > T_VIA4_CALLOUT_END && elapsedSec < TOTAL_DURATION_SEC && elapsedSec - lastBufferTickAt >= 1.25) {
+          lastBufferTickAt = elapsedSec;
+          SFX_LIST.bufferSpreadTick();
+        }
+      }
+
+      return {
+        initBgMusic,
+        unlockAndPlay,
+        setEnabled,
+        isEnabled,
+        updateTimelineAudio,
+        resetCues
+      };
+    })();
+
     const stage = document.getElementById('stage');
     const mapWorld = document.getElementById('mapWorld');
     const osmCanvas = document.getElementById('osmCanvas');
@@ -615,6 +826,15 @@
     let screenTouchEnabled = true;
     let animationPausedByTouch = false;
     const touchToggleBtn = document.getElementById('touchToggleBtn');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+
+    audioToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !SoundManager.isEnabled();
+      SoundManager.setEnabled(next, screenTouchEnabled && animationPausedByTouch);
+      audioToggleBtn.textContent = next ? 'সাউন্ড: অন' : 'সাউন্ড: অফ';
+      audioToggleBtn.classList.toggle('active', next);
+    });
 
     function setScreenTouchEnabled(enabled) {
       screenTouchEnabled = enabled;
@@ -627,6 +847,7 @@
 
     touchToggleBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      SoundManager.unlockAndPlay(false);
       setScreenTouchEnabled(!screenTouchEnabled);
     });
 
@@ -1246,6 +1467,7 @@
     }
 
     function zoomAtPoint(deltaZoom, anchorVx, anchorVy) {
+      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
       autoCameraActive = false;
       const newZoom = Math.max(CONFIG.minZoom, Math.min(CONFIG.maxZoom, cam.zoom + deltaZoom));
       if (Math.abs(newZoom - cam.zoom) < 0.0001) return;
@@ -1274,6 +1496,7 @@
 
     stage.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
+      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
       mouse.dragging = true;
       mouse.moved = false;
       mouse.downX = e.clientX;
@@ -1312,10 +1535,12 @@
       if (wasClick && screenTouchEnabled) {
         animationPausedByTouch = !animationPausedByTouch;
         lastTs = performance.now();
+        SoundManager.unlockAndPlay(animationPausedByTouch);
       }
     });
 
     stage.addEventListener('touchstart', (e) => {
+      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
       if (e.touches.length !== 1) return;
       mouse.moved = false;
       mouse.downX = e.touches[0].clientX;
@@ -1333,6 +1558,7 @@
       if (!mouse.moved && screenTouchEnabled) {
         animationPausedByTouch = !animationPausedByTouch;
         lastTs = performance.now();
+        SoundManager.unlockAndPlay(animationPausedByTouch);
       }
     });
 
@@ -1917,6 +2143,8 @@
       continuousTime = 0;
       animationPausedByTouch = false;
       lastTs = performance.now();
+      SoundManager.resetCues();
+      SoundManager.unlockAndPlay(false);
       drawnBorderPts = [BORDER_LINE_NODES[0]];
       drawnPathPts = [POINT_1];
       currentHeadPt = POINT_1;
@@ -1955,10 +2183,13 @@
         const rawDt = Math.max(0.001, Math.min(0.1, (now - lastTs) / 1000));
         lastTs = now;
 
-        const dt = (screenTouchEnabled && animationPausedByTouch) ? 0 : rawDt;
+        const isPaused = screenTouchEnabled && animationPausedByTouch;
+        const dt = isPaused ? 0 : rawDt;
 
         continuousTime += dt;
         elapsed = Math.min(TOTAL_DURATION_SEC, continuousTime);
+
+        SoundManager.updateTimelineAudio(elapsed, isPaused);
 
         drawnBorderPts = evaluateBorderLineTrimAt(elapsed);
 
@@ -2039,6 +2270,7 @@
     const toggleNodesBtn = document.getElementById('toggleNodesBtn');
     toggleNodesBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
       CONFIG.showNodeMarkers = !CONFIG.showNodeMarkers;
       toggleNodesBtn.textContent = CONFIG.showNodeMarkers ? 'পয়েন্ট ও ভায়া: চালু' : 'পয়েন্ট ও ভায়া: বন্ধ';
       toggleNodesBtn.classList.toggle('active', CONFIG.showNodeMarkers);
@@ -2054,6 +2286,7 @@
     });
     document.getElementById('resetViewBtn').addEventListener('click', (e) => {
       e.stopPropagation();
+      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
       autoCameraActive = false;
       cam.lat = POINT_3.lat; cam.lng = POINT_3.lng;
       cam.zoom = CONFIG.endReturnZoomZ; cam.rotZ = CONFIG.rotOscBaseDeg;
@@ -2066,6 +2299,7 @@
     document.getElementById('fullBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       animationPausedByTouch = false;
+      SoundManager.unlockAndPlay(false);
       elapsed = TOTAL_DURATION_SEC; continuousTime = TOTAL_DURATION_SEC;
       drawnBorderPts = borderLineMetrics.pts.slice();
       drawnPathPts = FULL_CANAL_PATH; currentHeadPt = POINT_3;
@@ -2082,6 +2316,7 @@
       updateDynamicCarouselAnimation(TOTAL_DURATION_SEC);
     });
 
+    SoundManager.initBgMusic();
     setScreenTouchEnabled(true);
     restart();
     render(0);
