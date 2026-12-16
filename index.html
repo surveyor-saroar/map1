@@ -509,9 +509,10 @@
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;
     const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec;
 
-    const C1_START = 0.3, C1_END = 9.5;
-    const C2_START = 9.5, C2_END = 21.5;
-    const C3_START = 21.5, C3_END = 34.0;
+    /* প্রতিটি পয়েন্টে স্থির থাকার সময় অনুযায়ী কলআউট টাইমিং */
+    const C1_START = 0.3, C1_END = T_P1_END;
+    const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
+    const C3_START = T_P3_ARRIVE, C3_END = T_P3_END + 3.0;
 
     const SoundManager = (() => {
       let enabled = true;
@@ -1916,34 +1917,25 @@
       }
     }
 
-    /* লাইলাক লিডার লাইনসহ আসল কলআউট: উপরে শিরোনাম, নিচে 0.000 কিমিঃ দূরত্ব */
-    function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
+    /* প্রতিটি পয়েন্টে স্থিরভাবে লক করা ২-অংশের লাইলাক লিডার লাইন কলআউট (কোনো জাম্প বা ফ্লিপ ছাড়াই) */
+    function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress, sideDir = -1) {
       if (!SHOW_TOP_CALLOUT_CARDS || revealProgress <= 0.01 || !areaTitleText) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
       hudCtx.save();
+      hudCtx.translate(s.x, s.y);
+
       hudCtx.font = `700 ${CONFIG.calloutTitleFontSizePx}px ${TITLE_FONT_FAMILY}`;
       const titleW = hudCtx.measureText(areaTitleText).width;
       hudCtx.font = `700 11px ${TITLE_FONT_FAMILY}`;
       const kmW = hudCtx.measureText(kmText).width;
       const lineSpan = Math.max(106, Math.max(titleW, kmW) + 12);
 
-      const safeMarginX = 14;
-      const safeTopY = CONFIG.topOffsetPx + 26;
-      const safeBottomY = vh - 222;
-
-      /* পয়েন্ট স্ক্রিনের ডান দিকে থাকলে লিডার লাইন বামে যাবে, নাহলে ডানে */
-      const goLeft = s.x + 24 + lineSpan > vw - safeMarginX;
-      const dirX = goLeft ? -1 : 1;
-
-      const anchorX = Math.max(safeMarginX + 10, Math.min(vw - safeMarginX - 10, s.x));
-      const anchorY = Math.max(safeTopY + 34, Math.min(safeBottomY, s.y));
-
-      const elbowX = anchorX + dirX * 22;
-      const elbowY = Math.max(safeTopY + 18, anchorY - 38);
-      const endX = elbowX + dirX * lineSpan;
+      const elbowX = sideDir * 22;
+      const elbowY = -38;
+      const endX = elbowX + sideDir * lineSpan;
 
       const diagPart = Math.min(1, p / 0.30);
       const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
@@ -1952,7 +1944,7 @@
       hudCtx.globalAlpha = p;
       hudCtx.fillStyle = CONFIG.lilacLeaderColor;
       hudCtx.beginPath();
-      hudCtx.arc(anchorX, anchorY, 3.6, 0, Math.PI * 2);
+      hudCtx.arc(0, 0, 3.6, 0, Math.PI * 2);
       hudCtx.fill();
 
       hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
@@ -1960,18 +1952,15 @@
       hudCtx.lineCap = 'round';
       hudCtx.lineJoin = 'round';
       hudCtx.beginPath();
-      hudCtx.moveTo(anchorX, anchorY);
-      hudCtx.lineTo(
-        anchorX + (elbowX - anchorX) * diagPart,
-        anchorY + (elbowY - anchorY) * diagPart
-      );
+      hudCtx.moveTo(0, 0);
+      hudCtx.lineTo(elbowX * diagPart, elbowY * diagPart);
       if (horizPart > 0) {
         hudCtx.lineTo(elbowX + (endX - elbowX) * horizPart, elbowY);
       }
       hudCtx.stroke();
 
       if (textPart > 0) {
-        const textLeftX = goLeft ? (endX + 2) : (elbowX + 4);
+        const textLeftX = sideDir < 0 ? (endX + 2) : (elbowX + 4);
         hudCtx.globalAlpha = p * textPart;
 
         /* উপরের অংশে কলআউটের শিরোনাম */
@@ -2044,9 +2033,10 @@
         drawLockedPointWaveHUD(currentHeadPt, livePulseSec, 0.95, isReturningBack);
       }
 
-      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, 0.0, callout1Reveal);
-      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal);
-      drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
+      /* প্রতিটি পয়েন্টে লক করা কলআউট */
+      drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, 0.0, callout1Reveal, -1);
+      drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal, -1);
+      drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal, 1);
     }
 
     let elapsed = 0;
