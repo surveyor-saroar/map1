@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Three Cards Only (Sub-Card Removed)</title>
+  <title>OpenStreetMap - Three Cards with Grey Corner Frame Brackets</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -118,9 +118,10 @@
       background: transparent;
     }
 
-    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন সলিড কালো বর্ডার */
+    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড ও চার কোণায় গ্রে ফ্রেম ব্র্যাকেট */
     .formula-left-zone,
     .inner-mini-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -128,13 +129,42 @@
       padding: 11px 6px;
       border-radius: 8px;
       background: transparent;
-      border: 1px solid #0f172a;
+      border: none;
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
     }
 
+    /* চার কোণায় গ্রে (#475569) ফ্রেম ব্র্যাকেট (টপ-লেফট ও টপ-রাইট) */
+    .formula-left-zone::before,
+    .inner-mini-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      pointer-events: none;
+      background:
+        linear-gradient(#475569, #475569) top left / 10px 1.6px no-repeat,
+        linear-gradient(#475569, #475569) top left / 1.6px 10px no-repeat,
+        linear-gradient(#475569, #475569) top right / 10px 1.6px no-repeat,
+        linear-gradient(#475569, #475569) top right / 1.6px 10px no-repeat;
+    }
+
+    /* চার কোণায় গ্রে (#475569) ফ্রেম ব্র্যাকেট (বটম-লেফট ও বটম-রাইট) */
+    .formula-left-zone::after,
+    .inner-mini-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      pointer-events: none;
+      background:
+        linear-gradient(#475569, #475569) bottom left / 10px 1.6px no-repeat,
+        linear-gradient(#475569, #475569) bottom left / 1.6px 10px no-repeat,
+        linear-gradient(#475569, #475569) bottom right / 10px 1.6px no-repeat,
+        linear-gradient(#475569, #475569) bottom right / 1.6px 10px no-repeat;
+    }
+
     .formula-left-zone {
-      position: relative;
       grid-column: span 2;
       align-items: flex-start;
       text-align: left;
