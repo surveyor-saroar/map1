@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Full 0-55s Animated Canal, 10-Line Titles & Audio</title>
+  <title>OpenStreetMap - Full 0-55s Animated Canal, Callouts, 10-Line Titles & Audio</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -76,7 +76,7 @@
       position: fixed;
       left: 0; top: 0;
       width: 100vw; height: 100vh;
-      z-index: 15;
+      z-index: 18;
       pointer-events: none;
       display: block;
     }
@@ -393,105 +393,24 @@
       { lat: 23.40066962207152, lng: 90.96332214936794, name: 'কাদুটি গ্রাম', sizeMultiplier: 0.90 }
     ];
 
-    /* ১০ লাইনের সিঙ্ক করা টাইমটেবিল (০.০ – ৫৫.০ সে.) */
     const TOP_TITLE_TIMELINE = [
-      {
-        lineNo: 1,
-        text: 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি',
-        sweepStart: 0.8,
-        sweepEnd: 1.6,
-        holdEnd: 5.6,
-        fadeEnd: 6.0,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 2,
-        text: '“কালাখাল” নামে পরিচিত',
-        sweepStart: 6.2,
-        sweepEnd: 7.0,
-        holdEnd: 11.0,
-        fadeEnd: 11.4,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 3,
-        text: 'বর্ষাকালে অতিরিক্ত ও অবিরাম বৃষ্টিতে',
-        sweepStart: 11.6,
-        sweepEnd: 12.4,
-        holdEnd: 16.4,
-        fadeEnd: 16.8,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 4,
-        text: 'খালসংলগ্ন জমিতে জলাবদ্ধতা তৈরি হয়',
-        sweepStart: 17.0,
-        sweepEnd: 17.8,
-        holdEnd: 21.8,
-        fadeEnd: 22.2,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 5,
-        text: 'হঠাৎ বন্যা বা উজানের ঢলে পাকা',
-        sweepStart: 22.4,
-        sweepEnd: 23.2,
-        holdEnd: 27.2,
-        fadeEnd: 27.6,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 6,
-        text: 'বাড়ন্ত ফসল তলিয়ে গিয়ে ফলন মারাত্মকভাবে ক্ষতি হয়',
-        sweepStart: 27.8,
-        sweepEnd: 28.6,
-        holdEnd: 32.6,
-        fadeEnd: 33.0,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 7,
-        text: 'বর্ষার তুলনায় শুষ্ক মৌসুমে জমি ও পানির স্তর',
-        sweepStart: 33.2,
-        sweepEnd: 34.0,
-        holdEnd: 38.0,
-        fadeEnd: 38.4,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 8,
-        text: 'নিয়ন্ত্রণ করা সহজ হওয়ায় জলাবদ্ধতার',
-        sweepStart: 38.6,
-        sweepEnd: 39.4,
-        holdEnd: 43.4,
-        fadeEnd: 43.8,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 9,
-        text: 'পরিমিত সেচ ও রোদের আলোয় শুষ্ক মৌসুমে',
-        sweepStart: 44.0,
-        sweepEnd: 44.8,
-        holdEnd: 48.8,
-        fadeEnd: 49.2,
-        staysUntilEnd: false
-      },
-      {
-        lineNo: 10,
-        text: 'ফসলের বৃদ্ধি ও উৎপাদন অনেক সহজ ও সুরক্ষিত থাকে',
-        sweepStart: 49.4,
-        sweepEnd: 50.2,
-        holdEnd: 55.0,
-        fadeEnd: 55.0,
-        staysUntilEnd: true
-      }
+      { lineNo: 1, text: 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি', sweepStart: 0.8, sweepEnd: 1.6, holdEnd: 5.6, fadeEnd: 6.0, staysUntilEnd: false },
+      { lineNo: 2, text: '“কালাখাল” নামে পরিচিত', sweepStart: 6.2, sweepEnd: 7.0, holdEnd: 11.0, fadeEnd: 11.4, staysUntilEnd: false },
+      { lineNo: 3, text: 'বর্ষাকালে অতিরিক্ত ও অবিরাম বৃষ্টিতে', sweepStart: 11.6, sweepEnd: 12.4, holdEnd: 16.4, fadeEnd: 16.8, staysUntilEnd: false },
+      { lineNo: 4, text: 'খালসংলগ্ন জমিতে জলাবদ্ধতা তৈরি হয়', sweepStart: 17.0, sweepEnd: 17.8, holdEnd: 21.8, fadeEnd: 22.2, staysUntilEnd: false },
+      { lineNo: 5, text: 'হঠাৎ বন্যা বা উজানের ঢলে পাকা', sweepStart: 22.4, sweepEnd: 23.2, holdEnd: 27.2, fadeEnd: 27.6, staysUntilEnd: false },
+      { lineNo: 6, text: 'বাড়ন্ত ফসল তলিয়ে গিয়ে ফলন মারাত্মকভাবে ক্ষতি হয়', sweepStart: 27.8, sweepEnd: 28.6, holdEnd: 32.6, fadeEnd: 33.0, staysUntilEnd: false },
+      { lineNo: 7, text: 'বর্ষার তুলনায় শুষ্ক মৌসুমে জমি ও পানির স্তর', sweepStart: 33.2, sweepEnd: 34.0, holdEnd: 38.0, fadeEnd: 38.4, staysUntilEnd: false },
+      { lineNo: 8, text: 'নিয়ন্ত্রণ করা সহজ হওয়ায় জলাবদ্ধতার', sweepStart: 38.6, sweepEnd: 39.4, holdEnd: 43.4, fadeEnd: 43.8, staysUntilEnd: false },
+      { lineNo: 9, text: 'পরিমিত সেচ ও রোদের আলোয় শুষ্ক মৌসুমে', sweepStart: 44.0, sweepEnd: 44.8, holdEnd: 48.8, fadeEnd: 49.2, staysUntilEnd: false },
+      { lineNo: 10, text: 'ফসলের বৃদ্ধি ও উৎপাদন অনেক সহজ ও সুরক্ষিত থাকে', sweepStart: 49.4, sweepEnd: 50.2, holdEnd: 999999, fadeEnd: 999999, staysUntilEnd: true }
     ];
 
-    const SHOW_TOP_CALLOUT_CARDS = false;
-    const CALLOUT_1_TITLE = '';
-    const CALLOUT_2_TITLE = '';
-    const CALLOUT_3_TITLE = '';
-    const CALLOUT_4_TITLE = '';
+    /* ৩টি কলআউট টাইটেল */
+    const SHOW_TOP_CALLOUT_CARDS = true;
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার';
+    const CALLOUT_2_TITLE = 'কাদুটি বাজর ব্রীজ';
+    const CALLOUT_3_TITLE = 'কাদুটি=চাঁদসার মাঠ';
 
     const FORMULA_CARD_TITLE = 'সূত্র ১ কিলোমিটার';
     const GRAPH_CARD_TITLE = 'দৈনিক পানি সরবরাহের গড় হার';
@@ -557,12 +476,12 @@
       perspectivePx: 1400,
       steadyScale: 1.55,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
-      lilacLeaderColor: '#a855f7',
+      lilacLeaderColor: '#7e22ce',
 
       topTitleFontSizePx: 19.5,
       topTitleTrailingRatio: 0.68,
       frameSideMarginInches: 1.0,
-      calloutTitleFontSizePx: 12,
+      calloutTitleFontSizePx: 12.5,
       topOffsetPx: 92,
       yellowBoxHighlight: '#facc15',
       pinWidthPx: 18,
@@ -579,10 +498,10 @@
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;
     const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec;
 
-    const C1_START = 0.4, C1_END = 5.0;
-    const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
-    const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
-    const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
+    /* ৩টি কলআউট দেখানোর স্পষ্ট ও প্রশস্ত সময়সীমা */
+    const C1_START = 0.3, C1_END = 9.5;
+    const C2_START = 9.5, C2_END = 21.5;
+    const C3_START = 21.5, C3_END = 34.0;
 
     const SoundManager = (() => {
       let enabled = true;
@@ -664,6 +583,10 @@
           const baseFreq = 460 + (lineIdx % 5) * 35;
           playTone('triangle', baseFreq, baseFreq * 1.25, 0.14, 0.18);
         },
+        calloutPop: (calloutIdx) => {
+          const f = 580 + calloutIdx * 45;
+          playTone('sine', f, f * 1.18, 0.16, 0.22);
+        },
         canalTrimStart: () => playTone('sine', 210, 440, 0.30, 0.24),
         cardChange: () => playTone('triangle', 340, 510, 0.12, 0.15),
         waterBlueShift: () => playTone('sine', 520, 420, 0.25, 0.20),
@@ -692,6 +615,10 @@
         if (elapsedSec >= CONFIG.borderTrimStartSec + 0.05) {
           triggerOnce('borderStart', SFX_LIST.borderStart);
         }
+
+        if (elapsedSec >= C1_START) triggerOnce('callout_1', () => SFX_LIST.calloutPop(1));
+        if (elapsedSec >= C2_START) triggerOnce('callout_2', () => SFX_LIST.calloutPop(2));
+        if (elapsedSec >= C3_START) triggerOnce('callout_3', () => SFX_LIST.calloutPop(3));
 
         TOP_TITLE_TIMELINE.forEach((item, idx) => {
           if (elapsedSec >= item.sweepStart) {
@@ -1198,13 +1125,13 @@
       }
     }
 
-    function updateDynamicCarouselAnimation(elapsedSec) {
+    function updateDynamicCarouselAnimation(elapsedSec, continuousTimeSec) {
       const startSec = CONFIG.calcCardStartSec;
       const endSec = CONFIG.calcCardEndSec;
       const interval = CONFIG.calcStepIntervalSec;
       const transDur = CONFIG.calcSlideTransitionSec;
 
-      if (elapsedSec < startSec || elapsedSec > endSec) {
+      if (elapsedSec < startSec) {
         slideDecks.forEach((d, idx) => {
           d.style.opacity = '0';
           d.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
@@ -1214,9 +1141,15 @@
         return;
       }
 
-      const localT = elapsedSec - startSec;
-      const stepIndex = Math.floor(localT / interval);
-      const stepElapsed = localT - stepIndex * interval;
+      const maxStepIndex = Math.floor((endSec - startSec) / interval);
+      let stepIndex = Math.floor((elapsedSec - startSec) / interval);
+      if (stepIndex > maxStepIndex) stepIndex = maxStepIndex;
+      if (elapsedSec >= endSec && (stepIndex % 2) === 0) {
+        stepIndex = Math.max(1, stepIndex - 1);
+      }
+
+      const stepStartSec = startSec + stepIndex * interval;
+      const stepElapsed = Math.max(0, continuousTimeSec - stepStartSec);
 
       const activeIdx = stepIndex % 2;
       const prevIdx = (stepIndex + 1) % 2;
@@ -1227,21 +1160,19 @@
       const currentPreset = STEP_FX_PRESETS[stepIndex % STEP_FX_PRESETS.length];
       const prevPreset = STEP_FX_PRESETS[Math.max(0, stepIndex - 1) % STEP_FX_PRESETS.length];
 
-      const endFade = endSec - elapsedSec < 0.35 ? Math.max(0, (endSec - elapsedSec) / 0.35) : 1;
-
-      if (stepElapsed < transDur) {
+      if (stepElapsed < transDur && elapsedSec < endSec) {
         const p = Math.max(0, Math.min(1, stepElapsed / transDur));
-        applyEnterFx(activeDeck, currentPreset, p, endFade);
+        applyEnterFx(activeDeck, currentPreset, p, 1);
 
         if (stepIndex > 0) {
-          applyExitFx(prevDeck, prevPreset, p, endFade);
+          applyExitFx(prevDeck, prevPreset, p, 1);
         } else {
           prevDeck.style.opacity = '0';
           resetDeckFx(prevDeck);
         }
       } else {
         resetDeckFx(activeDeck);
-        activeDeck.style.opacity = endFade.toFixed(3);
+        activeDeck.style.opacity = '1';
         activeDeck.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg) skew(0deg, 0deg) scale(1)';
 
         prevDeck.style.opacity = '0';
@@ -1280,12 +1211,12 @@
         return { drawnPts: [...step1Metrics.pts, ...sampled2.subPts.slice(1)], currentPt: sampled2.headPt, remainingMeters: Math.max(0, totalCanalMeters - (step1Meters + sampled2.meters)), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_P3_END) {
-        return { drawnPts: FULL_CANAL_PATH, currentPt: POINT_3, remainingMeters: returnBackMeters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: FULL_CANAL_PATH, currentPt: POINT_3, remainingMeters: returnBackMeters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: true, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_VIA4_ARRIVE) {
         const rBack = easeInOutCubic((elapsedSec - T_P3_END) / CONFIG.returnBackDurationSec);
         const sampledBack = sampleSegmentAtRatio(returnBackMetrics, rBack);
-        return { drawnPts: FULL_CANAL_PATH, currentPt: sampledBack.headPt, remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: sampledBack.subPts, isReturningBack: true, bufferReveal01: 0 };
+        return { drawnPts: FULL_CANAL_PATH, currentPt: sampledBack.headPt, remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: true, returnFlowPts: sampledBack.subPts, isReturningBack: true, bufferReveal01: 0 };
       }
 
       const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
@@ -1302,7 +1233,7 @@
         };
       }
 
-      return { drawnPts: FULL_CANAL_PATH, currentPt: focusPt, remainingMeters: 0, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: returnBackMetrics.pts.slice(), isReturningBack: false, bufferReveal01: stepwiseSpread01 };
+      return { drawnPts: FULL_CANAL_PATH, currentPt: focusPt, remainingMeters: 0, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: true, returnFlowPts: returnBackMetrics.pts.slice(), isReturningBack: false, bufferReveal01: stepwiseSpread01 };
     }
 
     function getExclusiveCalloutReveal(elapsedSec, startSec, endSec) {
@@ -1829,7 +1760,6 @@
       hudCtx.restore();
     }
 
-    /* 9:16 ফ্রেমের ভেতর ডানে ১ ইঞ্চি ও বামে ১ ইঞ্চি স্কেল বের করার ফাংশন */
     function get916SafeLineMetrics() {
       const frame916W = Math.min(vw, (vh * 9) / 16);
       const oneInchScalePx = Math.min(96, frame916W * 0.175);
@@ -1844,7 +1774,6 @@
       };
     }
 
-    /* প্রথম ৩টি শব্দ বড় ও বোল্ড এবং হাইলাইটের পরের ছোট শব্দগুলো সব একই সাইজের ফন্টে */
     function drawFastSweepTitle(ctx, titleText, anchorX, baselineY, alignMode, progress01, baseFontSizePx, highlightLastWordAsBox, fadeAlpha = 1) {
       if (progress01 <= 0.005 || fadeAlpha <= 0.005) return;
       const p = Math.max(0, Math.min(1, progress01));
@@ -1977,54 +1906,113 @@
       }
     }
 
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    }
+
+    /* স্ক্রিন-সেফ স্মার্ট কলআউট রেন্ডারার — পয়েন্টের অবস্থান যাই হোক, কলআউট কখনো স্ক্রিনের বাইরে যাবে না */
     function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
-      if (!SHOW_TOP_CALLOUT_CARDS || revealProgress <= 0.01) return;
+      if (!SHOW_TOP_CALLOUT_CARDS || revealProgress <= 0.01 || !areaTitleText) return;
       const p = Math.max(0, Math.min(1, revealProgress));
-      const s = projectLatLngToScreen(pt.lat, pt.lng);
+      const rawS = projectLatLngToScreen(pt.lat, pt.lng);
 
-      const elbowX = 24, elbowY = -42;
+      const safeMarginX = 16;
+      const safeTopY = CONFIG.topOffsetPx + 24;
+      const safeBottomY = vh - 225;
 
-      hudCtx.save();
-      hudCtx.translate(s.x, s.y);
-      hudCtx.globalAlpha = p;
+      const anchorX = Math.max(safeMarginX, Math.min(vw - safeMarginX, rawS.x));
+      const anchorY = Math.max(safeTopY + 34, Math.min(safeBottomY, rawS.y));
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
+      hudCtx.save();
       hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, sans-serif`;
       const titleW = hudCtx.measureText(areaTitleText).width;
       hudCtx.font = '700 11px system-ui, -apple-system, sans-serif';
       const kmW = hudCtx.measureText(kmText).width;
-      const horizLen = Math.max(100, Math.max(titleW, kmW) + 12);
 
-      const diagPart = Math.min(1, p / 0.30);
-      const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
-      const textPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.55) : 0;
+      const boxPadX = 10;
+      const boxW = Math.max(118, Math.max(titleW, kmW) + boxPadX * 2);
+      const boxH = 42;
 
+      /* পয়েন্ট ডানে থাকলে বক্স বামে যাবে, বামে থাকলে ডানে যাবে */
+      const placeLeft = anchorX > vw * 0.52;
+      const dirX = placeLeft ? -1 : 1;
+      const elbowX = anchorX + dirX * 24;
+      const elbowY = Math.max(safeTopY + boxH * 0.5, anchorY - 46);
+
+      let boxLeft = placeLeft ? (elbowX - boxW) : elbowX;
+      boxLeft = Math.max(safeMarginX, Math.min(vw - safeMarginX - boxW, boxLeft));
+      const boxTop = Math.max(safeTopY, Math.min(safeBottomY - boxH, elbowY - boxH * 0.5));
+      const lineJoinX = placeLeft ? (boxLeft + boxW) : boxLeft;
+      const lineJoinY = boxTop + boxH * 0.5;
+
+      const diagPart = Math.min(1, p / 0.35);
+      const boxPart = p > 0.25 ? easeOutQuart(Math.min(1, (p - 0.25) / 0.75)) : 0;
+
+      hudCtx.globalAlpha = p;
       hudCtx.fillStyle = CONFIG.lilacLeaderColor;
-      hudCtx.beginPath(); hudCtx.arc(0, 0, 3.4, 0, Math.PI * 2); hudCtx.fill();
-
-      hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
-      hudCtx.lineWidth = 2.0; hudCtx.lineCap = 'round'; hudCtx.lineJoin = 'round';
       hudCtx.beginPath();
-      hudCtx.moveTo(0, 0);
-      hudCtx.lineTo(elbowX * diagPart, elbowY * diagPart);
-      if (horizPart > 0) hudCtx.lineTo(elbowX + horizLen * horizPart, elbowY);
+      hudCtx.arc(anchorX, anchorY, 4.2, 0, Math.PI * 2);
+      hudCtx.fill();
+
+      hudCtx.strokeStyle = '#ffffff';
+      hudCtx.lineWidth = 3.8;
+      hudCtx.lineCap = 'round';
+      hudCtx.beginPath();
+      hudCtx.moveTo(anchorX, anchorY);
+      hudCtx.lineTo(
+        anchorX + (lineJoinX - anchorX) * diagPart,
+        anchorY + (lineJoinY - anchorY) * diagPart
+      );
       hudCtx.stroke();
 
-      if (textPart > 0) {
-        const txLeft = elbowX + 2;
-        hudCtx.globalAlpha = p * textPart;
+      hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
+      hudCtx.lineWidth = 2.2;
+      hudCtx.beginPath();
+      hudCtx.moveTo(anchorX, anchorY);
+      hudCtx.lineTo(
+        anchorX + (lineJoinX - anchorX) * diagPart,
+        anchorY + (lineJoinY - anchorY) * diagPart
+      );
+      hudCtx.stroke();
+
+      if (boxPart > 0.01) {
+        hudCtx.globalAlpha = p * boxPart;
+        roundRectPath(hudCtx, boxLeft, boxTop, boxW, boxH, 8);
+        hudCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        hudCtx.fill();
+        hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
+        hudCtx.lineWidth = 1.6;
+        hudCtx.stroke();
+
+        /* বাম পাশে পার্পল অ্যাকসেন্ট বার */
+        hudCtx.fillStyle = CONFIG.lilacLeaderColor;
+        roundRectPath(hudCtx, boxLeft + 3, boxTop + 5, 3.5, boxH - 10, 2);
+        hudCtx.fill();
+
+        const tx = boxLeft + 12;
         hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, sans-serif`;
-        hudCtx.textAlign = 'left'; hudCtx.textBaseline = 'bottom'; hudCtx.lineJoin = 'round';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; hudCtx.lineWidth = 3.2;
-        hudCtx.strokeText(areaTitleText, txLeft, elbowY - 5);
-        hudCtx.fillStyle = '#0f172a'; hudCtx.fillText(areaTitleText, txLeft, elbowY - 5);
+        hudCtx.textAlign = 'left';
+        hudCtx.textBaseline = 'top';
+        hudCtx.fillStyle = '#0f172a';
+        hudCtx.fillText(areaTitleText, tx, boxTop + 6);
 
         hudCtx.font = '700 11px system-ui, -apple-system, sans-serif';
-        hudCtx.textBaseline = 'top';
-        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)'; hudCtx.lineWidth = 3;
-        hudCtx.strokeText(kmText, txLeft, elbowY + 5);
-        hudCtx.fillStyle = '#581c87'; hudCtx.fillText(kmText, txLeft, elbowY + 5);
+        hudCtx.fillStyle = '#6b21a8';
+        hudCtx.fillText(kmText, tx, boxTop + 23);
       }
+
       hudCtx.restore();
     }
 
@@ -2038,7 +2026,7 @@
     let returnFlowPts = [];
     let isReturningBack = false;
     let bufferReveal01 = 0;
-    let callout1Reveal = 0, callout2Reveal = 0, callout3Reveal = 0, callout4Reveal = 0;
+    let callout1Reveal = 0, callout2Reveal = 0, callout3Reveal = 0;
     let point2WaveAlpha = 0, point3WaveAlpha = 0;
 
     function applyCamera3DTransform() {
@@ -2046,7 +2034,7 @@
         `translate(-50%, -50%) translateZ(${cam.posZ.toFixed(1)}px) rotateX(${cam.tiltX.toFixed(2)}deg) rotateZ(${cam.rotZ.toFixed(2)}deg) scale(${CONFIG.steadyScale.toFixed(3)})`;
     }
 
-    function render(currentElapsedSec) {
+    function render(currentElapsedSec, livePulseSec) {
       applyCamera3DTransform();
       drawOsmTiles();
       geoCtx.clearRect(0, 0, cw, ch);
@@ -2056,7 +2044,7 @@
       }
 
       drawBlueDashedBorderTrimLine(drawnBorderPts);
-      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec, waterFlowActive, isLightBluePhase, returnFlowPts);
+      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, livePulseSec, waterFlowActive, isLightBluePhase, returnFlowPts);
       updateLockedSvgPins();
 
       hudCtx.clearRect(0, 0, vw, vh);
@@ -2067,17 +2055,17 @@
       const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
 
-      drawLockedPointWaveHUD(POINT_1, currentElapsedSec, 1, isStayingAtPoint1);
-      if (point2WaveAlpha > 0) drawLockedPointWaveHUD(POINT_2, currentElapsedSec, point2WaveAlpha, isStayingAtPoint2);
-      if (point3WaveAlpha > 0) drawLockedPointWaveHUD(POINT_3, currentElapsedSec, point3WaveAlpha, currentElapsedSec >= CONFIG.endCenterArriveSec);
+      drawLockedPointWaveHUD(POINT_1, livePulseSec, 1, isStayingAtPoint1);
+      if (point2WaveAlpha > 0) drawLockedPointWaveHUD(POINT_2, livePulseSec, point2WaveAlpha, isStayingAtPoint2);
+      if (point3WaveAlpha > 0) drawLockedPointWaveHUD(POINT_3, livePulseSec, point3WaveAlpha, currentElapsedSec >= CONFIG.endCenterArriveSec);
       if (currentHeadPt && !isStayingAtPoint1 && !isStayingAtPoint2 && currentElapsedSec < T_VIA4_ARRIVE) {
-        drawLockedPointWaveHUD(currentHeadPt, currentElapsedSec, 0.95, isReturningBack);
+        drawLockedPointWaveHUD(currentHeadPt, livePulseSec, 0.95, isReturningBack);
       }
 
+      /* ৩টি কলআউট রেন্ডার */
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, 0.0, callout1Reveal);
       drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal);
       drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
-      drawPureLineCallout(BACK_VIA_4_TARGET, CALLOUT_4_TITLE, totalKm, callout4Reveal);
     }
 
     let elapsed = 0;
@@ -2101,7 +2089,7 @@
       returnFlowPts = [];
       isReturningBack = false;
       bufferReveal01 = 0;
-      callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0; callout4Reveal = 0;
+      callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0;
       point2WaveAlpha = 0; point3WaveAlpha = 0;
       autoCameraActive = true;
       cam.lat = POINT_1.lat;
@@ -2110,7 +2098,7 @@
       cam.rotZ = CONFIG.initialRotationDeg;
       cam.tiltX = CONFIG.tiltDeg;
       cam.posZ = CONFIG.initialPosZ;
-      updateDynamicCarouselAnimation(0);
+      updateDynamicCarouselAnimation(0, 0);
     }
 
     function computeSingleSweepRotation(tSec) {
@@ -2150,7 +2138,7 @@
         isReturningBack = trimState.isReturningBack;
         bufferReveal01 = trimState.bufferReveal01;
 
-        updateDynamicCarouselAnimation(elapsed);
+        updateDynamicCarouselAnimation(elapsed, continuousTime);
 
         const trimActiveProg = elapsed <= T_P1_END ? 0 : Math.min(1, (elapsed - T_P1_END) / (T_P3_ARRIVE - T_P1_END));
         const mainMoveEase = easeInOutCubic(trimActiveProg);
@@ -2160,7 +2148,6 @@
         callout2Reveal = getExclusiveCalloutReveal(elapsed, C2_START, C2_END);
         point3WaveAlpha = elapsed >= T_P3_ARRIVE ? Math.min(1, (elapsed - T_P3_ARRIVE) / 0.45) : 0;
         callout3Reveal = getExclusiveCalloutReveal(elapsed, C3_START, C3_END);
-        callout4Reveal = getExclusiveCalloutReveal(elapsed, C4_START, C4_END);
 
         if (autoCameraActive) {
           cam.lat = currentHeadPt.lat;
@@ -2206,7 +2193,7 @@
           cam.tiltX = CONFIG.tiltDeg;
         }
 
-        render(continuousTime);
+        render(elapsed, continuousTime);
       } catch (err) {
         console.error('Animation frame error:', err);
       }
@@ -2215,7 +2202,7 @@
 
     SoundManager.initBgMusic();
     restart();
-    render(0);
+    render(0, 0);
     requestAnimationFrame(stepFrame);
   </script>
 </body>
