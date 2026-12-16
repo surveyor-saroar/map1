@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Grey Border Line Trim (0-3s) & Existing Features</title>
+  <title>OpenStreetMap - 3px Blue Dashed Border & Light Blue Slim Canal</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -346,8 +346,9 @@
     const CONFIG = {
       borderTrimStartSec: 0.0,
       borderTrimEndSec: 3.0,
-      borderLineColor: '#64748b',
-      borderLineWidthPx: 5,
+      borderLineColor: '#2563eb',
+      borderLineWidthPx: 3,
+      borderLineDash: [10, 7],
 
       point1HoldSec: 5.0,
       step1TrimSec: 5.0,
@@ -379,7 +380,8 @@
       canalWhiteColor: '#ffffff',
       canalBlueFlowColor: '#1d4ed8',
       canalBlueWaveColor: '#60a5fa',
-      canalMagentaSolidColor: '#d946ef',
+      canalLightBlueColor: '#38bdf8',
+      canalLightBlueWidth: 6.2,
       canalBlueFlowWidth: 3.8,
       minZoom: 4,
       maxZoom: 19,
@@ -625,7 +627,7 @@
       return { subPts, headPt, meters: targetDist };
     }
 
-    /* প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট বরাবর ৫px গ্রে লাইন মেট্রিক্স (০-৩ সেকেন্ড ট্রিম) */
+    /* প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট বরাবর ৩px নীল ড্যাস লাইন মেট্রিক্স (০-৩ সেকেন্ড ট্রিম) */
     const borderLineMetrics = buildSegmentMetrics(buildSmoothBendPath(BORDER_LINE_NODES, 28));
 
     const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(0, 4), 24));
@@ -834,28 +836,28 @@
 
     function evaluateCanalTrimAt(elapsedSec) {
       if (elapsedSec <= T_P1_END) {
-        return { drawnPts: [POINT_1], currentPt: POINT_1, remainingMeters: totalCanalMeters, isStayingAtP1: true, isStayingAtP2: false, waterFlowActive: true, isMagentaSolid: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: [POINT_1], currentPt: POINT_1, remainingMeters: totalCanalMeters, isStayingAtP1: true, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_P2_ARRIVE) {
         const r1 = (elapsedSec - T_P1_END) / CONFIG.step1TrimSec;
         const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
-        return { drawnPts: sampled1.subPts, currentPt: sampled1.headPt, remainingMeters: totalCanalMeters - sampled1.meters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isMagentaSolid: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: sampled1.subPts, currentPt: sampled1.headPt, remainingMeters: totalCanalMeters - sampled1.meters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_P2_END) {
-        return { drawnPts: step1Metrics.pts.slice(), currentPt: POINT_2, remainingMeters: totalCanalMeters - step1Meters, isStayingAtP1: false, isStayingAtP2: true, waterFlowActive: true, isMagentaSolid: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: step1Metrics.pts.slice(), currentPt: POINT_2, remainingMeters: totalCanalMeters - step1Meters, isStayingAtP1: false, isStayingAtP2: true, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_P3_ARRIVE) {
         const r2 = (elapsedSec - T_P2_END) / CONFIG.step2TrimSec;
         const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
-        return { drawnPts: [...step1Metrics.pts, ...sampled2.subPts.slice(1)], currentPt: sampled2.headPt, remainingMeters: Math.max(0, totalCanalMeters - (step1Meters + sampled2.meters)), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isMagentaSolid: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: [...step1Metrics.pts, ...sampled2.subPts.slice(1)], currentPt: sampled2.headPt, remainingMeters: Math.max(0, totalCanalMeters - (step1Meters + sampled2.meters)), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_P3_END) {
-        return { drawnPts: FULL_CANAL_PATH, currentPt: POINT_3, remainingMeters: returnBackMeters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isMagentaSolid: true, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+        return { drawnPts: FULL_CANAL_PATH, currentPt: POINT_3, remainingMeters: returnBackMeters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
       }
       if (elapsedSec <= T_VIA4_ARRIVE) {
         const rBack = easeInOutCubic((elapsedSec - T_P3_END) / CONFIG.returnBackDurationSec);
         const sampledBack = sampleSegmentAtRatio(returnBackMetrics, rBack);
-        return { drawnPts: FULL_CANAL_PATH, currentPt: sampledBack.headPt, remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isMagentaSolid: true, returnFlowPts: sampledBack.subPts, isReturningBack: true, bufferReveal01: 0 };
+        return { drawnPts: FULL_CANAL_PATH, currentPt: sampledBack.headPt, remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: sampledBack.subPts, isReturningBack: true, bufferReveal01: 0 };
       }
 
       const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
@@ -872,7 +874,7 @@
         };
       }
 
-      return { drawnPts: FULL_CANAL_PATH, currentPt: focusPt, remainingMeters: 0, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isMagentaSolid: true, returnFlowPts: returnBackMetrics.pts.slice(), isReturningBack: false, bufferReveal01: stepwiseSpread01 };
+      return { drawnPts: FULL_CANAL_PATH, currentPt: focusPt, remainingMeters: 0, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: returnBackMetrics.pts.slice(), isReturningBack: false, bufferReveal01: stepwiseSpread01 };
     }
 
     function getExclusiveCalloutReveal(elapsedSec, startSec, endSec) {
@@ -1291,16 +1293,16 @@
       geoCtx.restore();
     }
 
-    /* প্রথম পয়েন্ট বর্ডার থেকে দ্বিতীয় পয়েন্ট বর্ডার বরাবর ৫px গ্রে লাইন আঁকার ফাংশন */
-    function drawThinGreyBorderTrimLine(pts) {
+    /* প্রথম পয়েন্ট বর্ডার থেকে দ্বিতীয় পয়েন্ট বর্ডার বরাবর ৩px নীল ড্যাস লাইন */
+    function drawBlueDashedBorderTrimLine(pts) {
       if (!pts || pts.length < 2) return;
       const scr = pts.map((p) => toCanvas(p.lat, p.lng));
       geoCtx.save();
-      geoCtx.setLineDash([]);
       geoCtx.strokeStyle = CONFIG.borderLineColor;
       geoCtx.lineWidth = CONFIG.borderLineWidthPx;
       geoCtx.lineCap = 'round';
       geoCtx.lineJoin = 'round';
+      geoCtx.setLineDash(CONFIG.borderLineDash);
       geoCtx.beginPath();
       geoCtx.moveTo(scr[0].x, scr[0].y);
       for (let i = 1; i < scr.length; i++) {
@@ -1310,7 +1312,7 @@
       geoCtx.restore();
     }
 
-    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, isMagentaSolid, returnFlowPts) {
+    function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, isLightBluePhase, returnFlowPts) {
       if (pts.length >= 2) {
         const scr = pts.map((p) => toCanvas(p.lat, p.lng));
         const tracePath = () => {
@@ -1321,10 +1323,10 @@
 
         geoCtx.save();
         geoCtx.setLineDash([]);
-        geoCtx.strokeStyle = isMagentaSolid ? CONFIG.canalMagentaSolidColor : CONFIG.canalWhiteColor;
-        geoCtx.lineWidth = CONFIG.canalWhiteWidth;
+        geoCtx.strokeStyle = isLightBluePhase ? CONFIG.canalLightBlueColor : CONFIG.canalWhiteColor;
+        geoCtx.lineWidth = isLightBluePhase ? CONFIG.canalLightBlueWidth : CONFIG.canalWhiteWidth;
         geoCtx.lineCap = 'round'; geoCtx.lineJoin = 'round';
-        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.45)'; geoCtx.shadowBlur = 4;
+        geoCtx.shadowColor = 'rgba(15, 23, 42, 0.42)'; geoCtx.shadowBlur = 3.5;
         tracePath(); geoCtx.stroke();
         geoCtx.restore();
 
@@ -1354,7 +1356,7 @@
         geoCtx.save();
         geoCtx.setLineDash([]);
         geoCtx.strokeStyle = '#0b63a8';
-        geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 1.0;
+        geoCtx.lineWidth = CONFIG.canalBlueFlowWidth + 0.6;
         geoCtx.lineCap = 'round'; geoCtx.lineJoin = 'round';
         geoCtx.globalAlpha = 0.96;
         geoCtx.beginPath();
@@ -1519,7 +1521,7 @@
     let isStayingAtPoint1 = true;
     let isStayingAtPoint2 = false;
     let waterFlowActive = true;
-    let isMagentaSolid = false;
+    let isLightBluePhase = false;
     let returnFlowPts = [];
     let isReturningBack = false;
     let bufferReveal01 = 0;
@@ -1543,8 +1545,8 @@
         drawIsometricBufferZone(returnBackMetrics.pts, bufferReveal01);
       }
 
-      drawThinGreyBorderTrimLine(drawnBorderPts);
-      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec, waterFlowActive, isMagentaSolid, returnFlowPts);
+      drawBlueDashedBorderTrimLine(drawnBorderPts);
+      drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec, waterFlowActive, isLightBluePhase, returnFlowPts);
       updateLockedSvgPins();
 
       hudCtx.clearRect(0, 0, vw, vh);
@@ -1584,7 +1586,7 @@
       isStayingAtPoint1 = true;
       isStayingAtPoint2 = false;
       waterFlowActive = true;
-      isMagentaSolid = false;
+      isLightBluePhase = false;
       returnFlowPts = [];
       isReturningBack = false;
       bufferReveal01 = 0;
@@ -1631,7 +1633,7 @@
       isStayingAtPoint1 = trimState.isStayingAtP1;
       isStayingAtPoint2 = trimState.isStayingAtP2;
       waterFlowActive = trimState.waterFlowActive;
-      isMagentaSolid = trimState.isMagentaSolid;
+      isLightBluePhase = trimState.isLightBluePhase;
       returnFlowPts = trimState.returnFlowPts;
       isReturningBack = trimState.isReturningBack;
       bufferReveal01 = trimState.bufferReveal01;
@@ -1734,7 +1736,7 @@
       drawnBorderPts = borderLineMetrics.pts.slice();
       drawnPathPts = FULL_CANAL_PATH; currentHeadPt = POINT_3;
       isStayingAtPoint1 = false; isStayingAtPoint2 = false;
-      waterFlowActive = false; isMagentaSolid = true;
+      waterFlowActive = false; isLightBluePhase = true;
       returnFlowPts = returnBackMetrics.pts.slice(); isReturningBack = false;
       bufferReveal01 = 1;
       topBanner1Reveal = 1; topBanner1Fade = 0; topBanner2Reveal = 1;
