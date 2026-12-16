@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Full 0-55s Animated Canal & Alternating Cards</title>
+  <title>OpenStreetMap - Full 0-55s Animated Canal & 10-Line Synced Titles</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -412,8 +412,99 @@
       { lat: 23.40066962207152, lng: 90.96332214936794, name: 'কাদুটি গ্রাম', sizeMultiplier: 0.90 }
     ];
 
-    const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
-    const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
+    /* ১০ লাইনের সিঙ্ক করা টাইমটেবিল (০.০ – ৫৫.০ সে.) */
+    const TOP_TITLE_TIMELINE = [
+      {
+        lineNo: 1,
+        text: 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি',
+        sweepStart: 0.8,
+        sweepEnd: 1.6,
+        holdEnd: 5.6,
+        fadeEnd: 6.0,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 2,
+        text: '“কালাখাল” নামে পরিচিত',
+        sweepStart: 6.2,
+        sweepEnd: 7.0,
+        holdEnd: 11.0,
+        fadeEnd: 11.4,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 3,
+        text: 'বর্ষাকালে অতিরিক্ত ও অবিরাম বৃষ্টিতে',
+        sweepStart: 11.6,
+        sweepEnd: 12.4,
+        holdEnd: 16.4,
+        fadeEnd: 16.8,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 4,
+        text: 'খালসংলগ্ন জমিতে জলাবদ্ধতা তৈরি হয়',
+        sweepStart: 17.0,
+        sweepEnd: 17.8,
+        holdEnd: 21.8,
+        fadeEnd: 22.2,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 5,
+        text: 'হঠাৎ বন্যা বা উজানের ঢলে পাকা',
+        sweepStart: 22.4,
+        sweepEnd: 23.2,
+        holdEnd: 27.2,
+        fadeEnd: 27.6,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 6,
+        text: 'বাড়ন্ত ফসল তলিয়ে গিয়ে ফলন মারাত্মকভাবে ক্ষতি হয়',
+        sweepStart: 27.8,
+        sweepEnd: 28.6,
+        holdEnd: 32.6,
+        fadeEnd: 33.0,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 7,
+        text: 'বর্ষার তুলনায় শুষ্ক মৌসুমে জমি ও পানির স্তর',
+        sweepStart: 33.2,
+        sweepEnd: 34.0,
+        holdEnd: 38.0,
+        fadeEnd: 38.4,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 8,
+        text: 'নিয়ন্ত্রণ করা সহজ হওয়ায় জলাবদ্ধতার',
+        sweepStart: 38.6,
+        sweepEnd: 39.4,
+        holdEnd: 43.4,
+        fadeEnd: 43.8,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 9,
+        text: 'পরিমিত সেচ ও রোদের আলোয় শুষ্ক মৌসুমে',
+        sweepStart: 44.0,
+        sweepEnd: 44.8,
+        holdEnd: 48.8,
+        fadeEnd: 49.2,
+        staysUntilEnd: false
+      },
+      {
+        lineNo: 10,
+        text: 'ফসলের বৃদ্ধি ও উৎপাদন অনেক সহজ ও সুরক্ষিত থাকে',
+        sweepStart: 49.4,
+        sweepEnd: 50.2,
+        holdEnd: 55.0,
+        fadeEnd: 55.0,
+        staysUntilEnd: true
+      }
+    ];
 
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
     const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
@@ -481,7 +572,7 @@
       steadyScale: 1.55,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
       lilacLeaderColor: '#a855f7',
-      topTitleFontSizePx: 18,
+      topTitleFontSizePx: 16.5,
       calloutTitleFontSizePx: 12,
       topOffsetPx: 92,
       yellowBoxHighlight: '#facc15',
@@ -1682,6 +1773,38 @@
       ctx.restore();
     }
 
+    function drawSyncedTenLineTopTitles(ctx, elapsedSec) {
+      for (let i = 0; i < TOP_TITLE_TIMELINE.length; i++) {
+        const item = TOP_TITLE_TIMELINE[i];
+        if (elapsedSec < item.sweepStart) continue;
+
+        const sweepDur = Math.max(0.01, item.sweepEnd - item.sweepStart);
+        const reveal01 = Math.max(0, Math.min(1, (elapsedSec - item.sweepStart) / sweepDur));
+
+        let fade01 = 1;
+        if (!item.staysUntilEnd) {
+          if (elapsedSec > item.holdEnd) {
+            const fadeDur = Math.max(0.01, item.fadeEnd - item.holdEnd);
+            fade01 = Math.max(0, Math.min(1, 1 - (elapsedSec - item.holdEnd) / fadeDur));
+          }
+        }
+
+        if (reveal01 > 0.005 && fade01 > 0.005) {
+          drawFastSweepTitle(
+            ctx,
+            item.text,
+            vw / 2,
+            CONFIG.topOffsetPx,
+            'center',
+            reveal01,
+            CONFIG.topTitleFontSizePx,
+            true,
+            fade01
+          );
+        }
+      }
+    }
+
     function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
       if (revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
@@ -1743,9 +1866,6 @@
     let returnFlowPts = [];
     let isReturningBack = false;
     let bufferReveal01 = 0;
-    let topBanner1Reveal = 0;
-    let topBanner1Fade = 1;
-    let topBanner2Reveal = 0;
     let callout1Reveal = 0, callout2Reveal = 0, callout3Reveal = 0, callout4Reveal = 0;
     let point2WaveAlpha = 0, point3WaveAlpha = 0;
 
@@ -1770,8 +1890,7 @@
       hudCtx.clearRect(0, 0, vw, vh);
       drawRouteNodeMarkers();
 
-      drawFastSweepTitle(hudCtx, TOP_TITLE_1, vw / 2, CONFIG.topOffsetPx, 'center', topBanner1Reveal, CONFIG.topTitleFontSizePx, true, topBanner1Fade);
-      drawFastSweepTitle(hudCtx, TOP_TITLE_2, vw / 2, CONFIG.topOffsetPx, 'center', topBanner2Reveal, CONFIG.topTitleFontSizePx, true, 1);
+      drawSyncedTenLineTopTitles(hudCtx, currentElapsedSec);
 
       const step1Km = step1Meters / 1000;
       const totalKm = totalCanalMeters / 1000;
@@ -1808,9 +1927,6 @@
       returnFlowPts = [];
       isReturningBack = false;
       bufferReveal01 = 0;
-      topBanner1Reveal = 0;
-      topBanner1Fade = 1;
-      topBanner2Reveal = 0;
       callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0; callout4Reveal = 0;
       point2WaveAlpha = 0; point3WaveAlpha = 0;
       autoCameraActive = true;
@@ -1861,10 +1977,6 @@
 
         const trimActiveProg = elapsed <= T_P1_END ? 0 : Math.min(1, (elapsed - T_P1_END) / (T_P3_ARRIVE - T_P1_END));
         const mainMoveEase = easeInOutCubic(trimActiveProg);
-
-        topBanner1Reveal = elapsed >= 0.8 ? Math.min(1, (elapsed - 0.8) / 1.2) : 0;
-        topBanner1Fade = elapsed <= 9.2 ? 1 : Math.max(0, 1 - (elapsed - 9.2) / 0.6);
-        topBanner2Reveal = elapsed >= 15.2 ? Math.min(1, (elapsed - 15.2) / 1.2) : 0;
 
         callout1Reveal = getExclusiveCalloutReveal(elapsed, C1_START, C1_END);
         point2WaveAlpha = elapsed >= T_P2_ARRIVE ? Math.min(1, (elapsed - T_P2_ARRIVE) / 0.45) : 0;
@@ -1961,7 +2073,6 @@
       waterFlowActive = false; isLightBluePhase = true;
       returnFlowPts = returnBackMetrics.pts.slice(); isReturningBack = false;
       bufferReveal01 = 1;
-      topBanner1Reveal = 1; topBanner1Fade = 0; topBanner2Reveal = 1;
       callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0; callout4Reveal = 0;
       point2WaveAlpha = 1; point3WaveAlpha = 1;
       autoCameraActive = false;
