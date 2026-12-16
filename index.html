@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - Sweep Text, 70% Yellow Badge & Screen Touch Toggle</title>
+  <title>OpenStreetMap - Grey Border Line Trim (0-3s) & Existing Features</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -303,6 +303,15 @@
       return val;
     }
 
+    /* প্রথম পয়েন্ট থেকে দ্বিতীয় পয়েন্ট বর্ডারের নতুন কোঅর্ডিনেটসমূহ */
+    const BORDER_LINE_NODES = [
+      { id: 'border-1st', label: '1st point border', lat: 23.395673, lng: 90.973996 },
+      { id: 'border-via-1', label: 'via 1', lat: 23.398156, lng: 90.972644 },
+      { id: 'border-via-2', label: 'via 2', lat: 23.400480, lng: 90.970069 },
+      { id: 'border-via-3', label: 'via 3', lat: 23.403395, lng: 90.969640 },
+      { id: 'border-2nd', label: '2nd point border', lat: 23.407708, lng: 90.971228 }
+    ];
+
     const ROUTE_NODES = [
       { id: 'trim-0', label: 'পয়েন্ট 1', type: 'point', lat: dms(23, 24, 4.89, 'N'), lng: dms(90, 58, 11.76, 'E') },
       { id: 'via-1', label: 'ভায়া 1', type: 'via', lat: 23.400591168650188, lng: 90.96797107624579 },
@@ -335,6 +344,11 @@
     const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
 
     const CONFIG = {
+      borderTrimStartSec: 0.0,
+      borderTrimDurationSec: 3.0,
+      borderLineColor: '#64748b',
+      borderLineWidthPx: 5,
+
       point1HoldSec: 5.0,
       step1TrimSec: 5.0,
       point2HoldSec: 5.0,
@@ -611,6 +625,9 @@
       return { subPts, headPt, meters: targetDist };
     }
 
+    /* প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট বরাবর ৫px গ্রে লাইন মেট্রিক্স (০-৩ সেকেন্ড ট্রিম) */
+    const borderLineMetrics = buildSegmentMetrics(buildSmoothBendPath(BORDER_LINE_NODES, 24));
+
     const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(0, 4), 24));
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(3, 8), 24));
     const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath([ROUTE_NODES[7], ROUTE_NODES[6], ROUTE_NODES[5]], 36));
@@ -642,7 +659,6 @@
       deck.style.filter = 'none';
     }
 
-    /* বাম পাশের বক্সের নিচের অংশগুলো ১-৫ সেকেন্ডের মধ্যে ক্রমান্বয়ে বাম থেকে ডানে সুইপ অ্যানিমেশন */
     function updateLeftBoxSweep(deck, stepElapsed, isActiveDeck) {
       const lines = deck.querySelectorAll('.formula-sweep-line');
       if (!lines.length) return;
@@ -804,6 +820,14 @@
 
       updateLeftBoxSweep(activeDeck, stepElapsed, true);
       updateLeftBoxSweep(prevDeck, 0, false);
+    }
+
+    function evaluateBorderLineTrimAt(elapsedSec) {
+      const start = CONFIG.borderTrimStartSec;
+      const dur = Math.max(0.01, CONFIG.borderTrimDurationSec);
+      const rawRatio = (elapsedSec - start) / dur;
+      const ratio01 = Math.max(0, Math.min(1, rawRatio));
+      return sampleSegmentAtRatio(borderLineMetrics, ratio01).subPts;
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
@@ -1265,6 +1289,25 @@
       geoCtx.restore();
     }
 
+    /* প্রথম পয়েন্ট বর্ডার থেকে দ্বিতীয় পয়েন্ট বর্ডার বরাবর ৫px গ্রে লাইন আঁকার ফাংশন */
+    function drawThinGreyBorderTrimLine(pts) {
+      if (!pts || pts.length < 2) return;
+      const scr = pts.map((p) => toCanvas(p.lat, p.lng));
+      geoCtx.save();
+      geoCtx.setLineDash([]);
+      geoCtx.strokeStyle = CONFIG.borderLineColor;
+      geoCtx.lineWidth = CONFIG.borderLineWidthPx;
+      geoCtx.lineCap = 'round';
+      geoCtx.lineJoin = 'round';
+      geoCtx.beginPath();
+      geoCtx.moveTo(scr[0].x, scr[0].y);
+      for (let i = 1; i < scr.length; i++) {
+        geoCtx.lineTo(scr[i].x, scr[i].y);
+      }
+      geoCtx.stroke();
+      geoCtx.restore();
+    }
+
     function drawCanalWithSolidWhiteAndBlueFlow(pts, timeSec, waterFlowActive, isMagentaSolid, returnFlowPts) {
       if (pts.length >= 2) {
         const scr = pts.map((p) => toCanvas(p.lat, p.lng));
@@ -1468,6 +1511,7 @@
       hudCtx.restore();
     }
 
+    let drawnBorderPts = [];
     let drawnPathPts = [];
     let currentHeadPt = POINT_1;
     let isStayingAtPoint1 = true;
@@ -1497,6 +1541,7 @@
         drawIsometricBufferZone(returnBackMetrics.pts, bufferReveal01);
       }
 
+      drawThinGreyBorderTrimLine(drawnBorderPts);
       drawCanalWithSolidWhiteAndBlueFlow(drawnPathPts, currentElapsedSec, waterFlowActive, isMagentaSolid, returnFlowPts);
       updateLockedSvgPins();
 
@@ -1531,6 +1576,7 @@
       continuousTime = 0;
       animationPausedByTouch = false;
       lastTs = performance.now();
+      drawnBorderPts = [BORDER_LINE_NODES[0]];
       drawnPathPts = [POINT_1];
       currentHeadPt = POINT_1;
       isStayingAtPoint1 = true;
@@ -1574,6 +1620,8 @@
 
       continuousTime += dt;
       elapsed = Math.min(TOTAL_DURATION_SEC, continuousTime);
+
+      drawnBorderPts = evaluateBorderLineTrimAt(elapsed);
 
       const trimState = evaluateCanalTrimAt(elapsed);
       drawnPathPts = trimState.drawnPts;
@@ -1681,6 +1729,7 @@
       e.stopPropagation();
       animationPausedByTouch = false;
       elapsed = TOTAL_DURATION_SEC; continuousTime = TOTAL_DURATION_SEC;
+      drawnBorderPts = borderLineMetrics.pts.slice();
       drawnPathPts = FULL_CANAL_PATH; currentHeadPt = POINT_3;
       isStayingAtPoint1 = false; isStayingAtPoint2 = false;
       waterFlowActive = false; isMagentaSolid = true;
