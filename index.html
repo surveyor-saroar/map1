@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OpenStreetMap - Full 0-55s Animated Canal, Callouts, 10-Line Titles & Audio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mina:wght@400;700&display=swap" rel="stylesheet" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
       width: 100%; height: 100%;
       background: #e5e3df; overflow: hidden;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: "Mina", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     #stage {
       position: relative; width: 100vw; height: 100vh;
@@ -63,8 +66,9 @@
 
     .locked-pin-label {
       margin-left: 2px;
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 11px;
-      font-weight: 800;
+      font-weight: 700;
       color: #0f172a;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
       line-height: 1.1;
@@ -197,10 +201,11 @@
       max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       background: rgba(250, 204, 21, 0.70);
       color: #0f172a;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 700;
       padding: 3px 8px;
       border-radius: 6px;
       text-shadow: none;
@@ -228,14 +233,16 @@
     }
 
     .formula-math-main {
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 9.8px;
-      font-weight: 800;
+      font-weight: 700;
       color: #0f172a;
       background: transparent;
       line-height: 1.25;
     }
 
     .formula-math-sub {
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 8.6px;
       font-weight: 700;
       color: #1e293b;
@@ -255,8 +262,9 @@
 
     .inner-mini-num {
       display: block;
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 11.4px;
-      font-weight: 900;
+      font-weight: 700;
       color: #0f172a;
       line-height: 1.2;
       margin-bottom: 3px;
@@ -264,13 +272,15 @@
 
     .inner-mini-unit {
       display: block;
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 9.8px;
-      font-weight: 800;
+      font-weight: 700;
       color: #0f172a;
       line-height: 1.2;
     }
 
     .inner-mini-sub {
+      font-family: "Mina", system-ui, -apple-system, sans-serif;
       font-size: 8.2px;
       font-weight: 700;
       color: #0f172a;
@@ -356,6 +366,8 @@
   </div>
 
   <script>
+    const TITLE_FONT_FAMILY = '"Mina", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
     function dms(deg, min, sec, dir) {
       let val = deg + min / 60 + sec / 3600;
       if (dir === 'S' || dir === 'W') val = -val;
@@ -406,7 +418,6 @@
       { lineNo: 10, text: 'ফসলের বৃদ্ধি ও উৎপাদন অনেক সহজ ও সুরক্ষিত থাকে', sweepStart: 49.4, sweepEnd: 50.2, holdEnd: 999999, fadeEnd: 999999, staysUntilEnd: true }
     ];
 
-    /* ৩টি কলআউট টাইটেল */
     const SHOW_TOP_CALLOUT_CARDS = true;
     const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার';
     const CALLOUT_2_TITLE = 'কাদুটি বাজর ব্রীজ';
@@ -476,12 +487,12 @@
       perspectivePx: 1400,
       steadyScale: 1.55,
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
-      lilacLeaderColor: '#7e22ce',
+      lilacLeaderColor: '#a855f7',
 
       topTitleFontSizePx: 19.5,
       topTitleTrailingRatio: 0.68,
       frameSideMarginInches: 1.0,
-      calloutTitleFontSizePx: 12.5,
+      calloutTitleFontSizePx: 12,
       topOffsetPx: 92,
       yellowBoxHighlight: '#facc15',
       pinWidthPx: 18,
@@ -498,7 +509,6 @@
     const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;
     const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec;
 
-    /* ৩টি কলআউট দেখানোর স্পষ্ট ও প্রশস্ত সময়সীমা */
     const C1_START = 0.3, C1_END = 9.5;
     const C2_START = 9.5, C2_END = 21.5;
     const C3_START = 21.5, C3_END = 34.0;
@@ -976,7 +986,7 @@
         ctx.fill();
       });
 
-      ctx.font = '700 6.2px system-ui, -apple-system, sans-serif';
+      ctx.font = `700 6.2px ${TITLE_FONT_FAMILY}`;
       ctx.fillStyle = '#334155';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -1633,7 +1643,7 @@
         [leftLabelPt, rightLabelPt].forEach((lp) => {
           hudCtx.fillStyle = '#0b63a8';
           hudCtx.beginPath(); hudCtx.arc(lp.x, lp.y, 3, 0, Math.PI * 2); hudCtx.fill();
-          hudCtx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+          hudCtx.font = `700 10.5px ${TITLE_FONT_FAMILY}`;
           hudCtx.textAlign = 'center'; hudCtx.textBaseline = 'bottom';
           hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)'; hudCtx.lineWidth = 2.8;
           hudCtx.strokeText(kmLabelStr, lp.x, lp.y - 4);
@@ -1790,17 +1800,17 @@
         const trailSize = leadSize * trailingRatio;
         const styles = words.map((_, i) =>
           i < boldLeadCount
-            ? { size: leadSize, weight: 900 }
+            ? { size: leadSize, weight: 700 }
             : { size: trailSize, weight: 700 }
         );
         const widths = words.map((w, i) => {
           const st = styles[i];
-          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px ${TITLE_FONT_FAMILY}`;
           return ctx.measureText(w).width;
         });
         const spaces = words.map((_, i) => {
           const st = styles[i];
-          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px ${TITLE_FONT_FAMILY}`;
           return ctx.measureText(' ').width * 1.12;
         });
         const total =
@@ -1843,7 +1853,7 @@
 
         if (easeT > 0.005) {
           ctx.save();
-          ctx.font = `${st.weight} ${st.size.toFixed(2)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          ctx.font = `${st.weight} ${st.size.toFixed(2)}px ${TITLE_FONT_FAMILY}`;
           const clipTop = baselineY - leadSize * 1.38;
           const clipHeight = leadSize * 1.68;
           const sweepXOffset = (1 - easeT) * -14;
@@ -1906,111 +1916,83 @@
       }
     }
 
-    function roundRectPath(ctx, x, y, w, h, r) {
-      const rad = Math.min(r, w * 0.5, h * 0.5);
-      ctx.beginPath();
-      ctx.moveTo(x + rad, y);
-      ctx.lineTo(x + w - rad, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-      ctx.lineTo(x + w, y + h - rad);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      ctx.lineTo(x + rad, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-      ctx.lineTo(x, y + rad);
-      ctx.quadraticCurveTo(x, y, x + rad, y);
-      ctx.closePath();
-    }
-
-    /* স্ক্রিন-সেফ স্মার্ট কলআউট রেন্ডারার — পয়েন্টের অবস্থান যাই হোক, কলআউট কখনো স্ক্রিনের বাইরে যাবে না */
+    /* লাইলাক লিডার লাইনসহ আসল কলআউট: উপরে শিরোনাম, নিচে 0.000 কিমিঃ দূরত্ব */
     function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
       if (!SHOW_TOP_CALLOUT_CARDS || revealProgress <= 0.01 || !areaTitleText) return;
       const p = Math.max(0, Math.min(1, revealProgress));
-      const rawS = projectLatLngToScreen(pt.lat, pt.lng);
-
-      const safeMarginX = 16;
-      const safeTopY = CONFIG.topOffsetPx + 24;
-      const safeBottomY = vh - 225;
-
-      const anchorX = Math.max(safeMarginX, Math.min(vw - safeMarginX, rawS.x));
-      const anchorY = Math.max(safeTopY + 34, Math.min(safeBottomY, rawS.y));
+      const s = projectLatLngToScreen(pt.lat, pt.lng);
 
       const kmText = `${kmValue.toFixed(3)} কিমিঃ`;
       hudCtx.save();
-      hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, sans-serif`;
+      hudCtx.font = `700 ${CONFIG.calloutTitleFontSizePx}px ${TITLE_FONT_FAMILY}`;
       const titleW = hudCtx.measureText(areaTitleText).width;
-      hudCtx.font = '700 11px system-ui, -apple-system, sans-serif';
+      hudCtx.font = `700 11px ${TITLE_FONT_FAMILY}`;
       const kmW = hudCtx.measureText(kmText).width;
+      const lineSpan = Math.max(106, Math.max(titleW, kmW) + 12);
 
-      const boxPadX = 10;
-      const boxW = Math.max(118, Math.max(titleW, kmW) + boxPadX * 2);
-      const boxH = 42;
+      const safeMarginX = 14;
+      const safeTopY = CONFIG.topOffsetPx + 26;
+      const safeBottomY = vh - 222;
 
-      /* পয়েন্ট ডানে থাকলে বক্স বামে যাবে, বামে থাকলে ডানে যাবে */
-      const placeLeft = anchorX > vw * 0.52;
-      const dirX = placeLeft ? -1 : 1;
-      const elbowX = anchorX + dirX * 24;
-      const elbowY = Math.max(safeTopY + boxH * 0.5, anchorY - 46);
+      /* পয়েন্ট স্ক্রিনের ডান দিকে থাকলে লিডার লাইন বামে যাবে, নাহলে ডানে */
+      const goLeft = s.x + 24 + lineSpan > vw - safeMarginX;
+      const dirX = goLeft ? -1 : 1;
 
-      let boxLeft = placeLeft ? (elbowX - boxW) : elbowX;
-      boxLeft = Math.max(safeMarginX, Math.min(vw - safeMarginX - boxW, boxLeft));
-      const boxTop = Math.max(safeTopY, Math.min(safeBottomY - boxH, elbowY - boxH * 0.5));
-      const lineJoinX = placeLeft ? (boxLeft + boxW) : boxLeft;
-      const lineJoinY = boxTop + boxH * 0.5;
+      const anchorX = Math.max(safeMarginX + 10, Math.min(vw - safeMarginX - 10, s.x));
+      const anchorY = Math.max(safeTopY + 34, Math.min(safeBottomY, s.y));
 
-      const diagPart = Math.min(1, p / 0.35);
-      const boxPart = p > 0.25 ? easeOutQuart(Math.min(1, (p - 0.25) / 0.75)) : 0;
+      const elbowX = anchorX + dirX * 22;
+      const elbowY = Math.max(safeTopY + 18, anchorY - 38);
+      const endX = elbowX + dirX * lineSpan;
+
+      const diagPart = Math.min(1, p / 0.30);
+      const horizPart = p > 0.30 ? Math.min(1, (p - 0.30) / 0.25) : 0;
+      const textPart = p > 0.45 ? Math.min(1, (p - 0.45) / 0.55) : 0;
 
       hudCtx.globalAlpha = p;
       hudCtx.fillStyle = CONFIG.lilacLeaderColor;
       hudCtx.beginPath();
-      hudCtx.arc(anchorX, anchorY, 4.2, 0, Math.PI * 2);
+      hudCtx.arc(anchorX, anchorY, 3.6, 0, Math.PI * 2);
       hudCtx.fill();
-
-      hudCtx.strokeStyle = '#ffffff';
-      hudCtx.lineWidth = 3.8;
-      hudCtx.lineCap = 'round';
-      hudCtx.beginPath();
-      hudCtx.moveTo(anchorX, anchorY);
-      hudCtx.lineTo(
-        anchorX + (lineJoinX - anchorX) * diagPart,
-        anchorY + (lineJoinY - anchorY) * diagPart
-      );
-      hudCtx.stroke();
 
       hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
       hudCtx.lineWidth = 2.2;
+      hudCtx.lineCap = 'round';
+      hudCtx.lineJoin = 'round';
       hudCtx.beginPath();
       hudCtx.moveTo(anchorX, anchorY);
       hudCtx.lineTo(
-        anchorX + (lineJoinX - anchorX) * diagPart,
-        anchorY + (lineJoinY - anchorY) * diagPart
+        anchorX + (elbowX - anchorX) * diagPart,
+        anchorY + (elbowY - anchorY) * diagPart
       );
+      if (horizPart > 0) {
+        hudCtx.lineTo(elbowX + (endX - elbowX) * horizPart, elbowY);
+      }
       hudCtx.stroke();
 
-      if (boxPart > 0.01) {
-        hudCtx.globalAlpha = p * boxPart;
-        roundRectPath(hudCtx, boxLeft, boxTop, boxW, boxH, 8);
-        hudCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        hudCtx.fill();
-        hudCtx.strokeStyle = CONFIG.lilacLeaderColor;
-        hudCtx.lineWidth = 1.6;
-        hudCtx.stroke();
+      if (textPart > 0) {
+        const textLeftX = goLeft ? (endX + 2) : (elbowX + 4);
+        hudCtx.globalAlpha = p * textPart;
 
-        /* বাম পাশে পার্পল অ্যাকসেন্ট বার */
-        hudCtx.fillStyle = CONFIG.lilacLeaderColor;
-        roundRectPath(hudCtx, boxLeft + 3, boxTop + 5, 3.5, boxH - 10, 2);
-        hudCtx.fill();
-
-        const tx = boxLeft + 12;
-        hudCtx.font = `800 ${CONFIG.calloutTitleFontSizePx}px system-ui, -apple-system, sans-serif`;
+        /* উপরের অংশে কলআউটের শিরোনাম */
+        hudCtx.font = `700 ${CONFIG.calloutTitleFontSizePx}px ${TITLE_FONT_FAMILY}`;
         hudCtx.textAlign = 'left';
-        hudCtx.textBaseline = 'top';
+        hudCtx.textBaseline = 'bottom';
+        hudCtx.lineJoin = 'round';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+        hudCtx.lineWidth = 3.4;
+        hudCtx.strokeText(areaTitleText, textLeftX, elbowY - 4);
         hudCtx.fillStyle = '#0f172a';
-        hudCtx.fillText(areaTitleText, tx, boxTop + 6);
+        hudCtx.fillText(areaTitleText, textLeftX, elbowY - 4);
 
-        hudCtx.font = '700 11px system-ui, -apple-system, sans-serif';
+        /* নিচের অংশে দূরত্ব (0.000 কিমিঃ) */
+        hudCtx.font = `700 11px ${TITLE_FONT_FAMILY}`;
+        hudCtx.textBaseline = 'top';
+        hudCtx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+        hudCtx.lineWidth = 3.2;
+        hudCtx.strokeText(kmText, textLeftX, elbowY + 4);
         hudCtx.fillStyle = '#6b21a8';
-        hudCtx.fillText(kmText, tx, boxTop + 23);
+        hudCtx.fillText(kmText, textLeftX, elbowY + 4);
       }
 
       hudCtx.restore();
@@ -2062,7 +2044,6 @@
         drawLockedPointWaveHUD(currentHeadPt, livePulseSec, 0.95, isReturningBack);
       }
 
-      /* ৩টি কলআউট রেন্ডার */
       drawPureLineCallout(POINT_1, CALLOUT_1_TITLE, 0.0, callout1Reveal);
       drawPureLineCallout(POINT_2, CALLOUT_2_TITLE, step1Km, callout2Reveal);
       drawPureLineCallout(POINT_3, CALLOUT_3_TITLE, totalKm, callout3Reveal);
