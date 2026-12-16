@@ -279,29 +279,9 @@
       max-width: 100%;
       line-height: 1.15;
     }
-
-    .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; }
-    .btn {
-      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
-      border: 1px solid rgba(168, 85, 247, 0.45); padding: 6px 10px;
-      border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
-    .btn:hover { background: rgba(168, 85, 247, 0.25); }
-    .btn.active { background: rgba(168, 85, 247, 0.45); border-color: #facc15; }
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <button class="btn active" id="audioToggleBtn">সাউন্ড: অন</button>
-    <button class="btn" id="touchToggleBtn">টাচ: অন</button>
-    <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
-    <button class="btn" id="zoomInBtn">+ জুম</button>
-    <button class="btn" id="zoomOutBtn">- আনজুম</button>
-    <button class="btn" id="resetViewBtn">টার্গেট Z 15</button>
-    <button class="btn" id="replayBtn">আবার চালান</button>
-    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
-  </div>
-
   <div id="stage">
     <div id="mapWorld">
       <canvas id="osmCanvas"></canvas>
@@ -507,10 +487,11 @@
       }
     ];
 
-    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
-    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
-    const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
-    const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
+    const SHOW_TOP_CALLOUT_CARDS = false;
+    const CALLOUT_1_TITLE = '';
+    const CALLOUT_2_TITLE = '';
+    const CALLOUT_3_TITLE = '';
+    const CALLOUT_4_TITLE = '';
 
     const FORMULA_CARD_TITLE = 'সূত্র ১ কিলোমিটার';
     const GRAPH_CARD_TITLE = 'দৈনিক পানি সরবরাহের গড় হার';
@@ -547,7 +528,6 @@
       endCenterArriveSec: 50.0,
       bufferHalfWidthMeters: 400,
 
-      /* অডিও কনফিগারেশন (backgroundmusic.mp3 = 50% ভলিউম, বাকি SFX অ্যাডজাস্টকৃত) */
       bgMusicSrc: 'backgroundmusic.mp3',
       bgMusicVolume: 0.50,
       sfxMasterGain: 0.24,
@@ -579,7 +559,6 @@
       waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
       lilacLeaderColor: '#a855f7',
 
-      /* উপরের টাইটেল ও 9:16 ফ্রেম মার্জিন স্কেল (ডানে ১ ইঞ্চি ও বামে ১ ইঞ্চি) */
       topTitleFontSizePx: 19.5,
       topTitleTrailingRatio: 0.68,
       frameSideMarginInches: 1.0,
@@ -605,9 +584,6 @@
     const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
     const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
 
-    /* =====================================================================
-       অডিও ইঞ্জিন: backgroundmusic.mp3 (50% ভলিউম) + সিঙ্ক করা SFX লিস্ট
-       ===================================================================== */
     const SoundManager = (() => {
       let enabled = true;
       let bgAudio = null;
@@ -661,20 +637,6 @@
         syncBgMusicState(isPaused);
       }
 
-      function setEnabled(val, isPaused = false) {
-        enabled = Boolean(val);
-        if (enabled) {
-          ensureWebAudio();
-          syncBgMusicState(isPaused);
-        } else if (bgAudio) {
-          bgAudio.pause();
-        }
-      }
-
-      function isEnabled() {
-        return enabled;
-      }
-
       function playTone(type, freqStart, freqEnd, durationSec, gainPeak) {
         const ctx = ensureWebAudio();
         if (!ctx || !masterGain) return;
@@ -697,38 +659,18 @@
       }
 
       const SFX_LIST = {
-        borderStart: () => {
-          playTone('sine', 240, 390, 0.24, 0.22);
-        },
+        borderStart: () => playTone('sine', 240, 390, 0.24, 0.22),
         titleSweep: (lineIdx) => {
           const baseFreq = 460 + (lineIdx % 5) * 35;
           playTone('triangle', baseFreq, baseFreq * 1.25, 0.14, 0.18);
         },
-        calloutPop: (calloutIdx) => {
-          const f = 580 + calloutIdx * 45;
-          playTone('sine', f, f * 1.18, 0.16, 0.22);
-        },
-        canalTrimStart: () => {
-          playTone('sine', 210, 440, 0.30, 0.24);
-        },
-        cardChange: () => {
-          playTone('triangle', 340, 510, 0.12, 0.15);
-        },
-        waterBlueShift: () => {
-          playTone('sine', 520, 420, 0.25, 0.20);
-        },
-        returnFlowStart: () => {
-          playTone('sine', 430, 250, 0.32, 0.22);
-        },
-        bufferExpandStart: () => {
-          playTone('triangle', 280, 480, 0.28, 0.20);
-        },
-        flowPulseTick: () => {
-          playTone('sine', 310, 350, 0.06, 0.07);
-        },
-        bufferSpreadTick: () => {
-          playTone('triangle', 390, 450, 0.07, 0.08);
-        }
+        canalTrimStart: () => playTone('sine', 210, 440, 0.30, 0.24),
+        cardChange: () => playTone('triangle', 340, 510, 0.12, 0.15),
+        waterBlueShift: () => playTone('sine', 520, 420, 0.25, 0.20),
+        returnFlowStart: () => playTone('sine', 430, 250, 0.32, 0.22),
+        bufferExpandStart: () => playTone('triangle', 280, 480, 0.28, 0.20),
+        flowPulseTick: () => playTone('sine', 310, 350, 0.06, 0.07),
+        bufferSpreadTick: () => playTone('triangle', 390, 450, 0.07, 0.08)
       };
 
       function triggerOnce(key, fn) {
@@ -757,13 +699,9 @@
           }
         });
 
-        if (elapsedSec >= C1_START) triggerOnce('callout1', () => SFX_LIST.calloutPop(1));
         if (elapsedSec >= T_P1_END) triggerOnce('canalTrim', SFX_LIST.canalTrimStart);
-        if (elapsedSec >= C2_START) triggerOnce('callout2', () => SFX_LIST.calloutPop(2));
         if (elapsedSec >= T_P3_ARRIVE) triggerOnce('waterShift', SFX_LIST.waterBlueShift);
-        if (elapsedSec >= C3_START) triggerOnce('callout3', () => SFX_LIST.calloutPop(3));
         if (elapsedSec >= T_P3_END) triggerOnce('returnStart', SFX_LIST.returnFlowStart);
-        if (elapsedSec >= C4_START) triggerOnce('callout4', () => SFX_LIST.calloutPop(4));
         if (elapsedSec >= T_VIA4_CALLOUT_END) triggerOnce('bufferStart', SFX_LIST.bufferExpandStart);
 
         if (elapsedSec >= CONFIG.calcCardStartSec && elapsedSec <= CONFIG.calcCardEndSec) {
@@ -787,14 +725,7 @@
         }
       }
 
-      return {
-        initBgMusic,
-        unlockAndPlay,
-        setEnabled,
-        isEnabled,
-        updateTimelineAudio,
-        resetCues
-      };
+      return { initBgMusic, unlockAndPlay, updateTimelineAudio, resetCues };
     })();
 
     const stage = document.getElementById('stage');
@@ -816,31 +747,6 @@
 
     let screenTouchEnabled = true;
     let animationPausedByTouch = false;
-    const touchToggleBtn = document.getElementById('touchToggleBtn');
-    const audioToggleBtn = document.getElementById('audioToggleBtn');
-
-    audioToggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const next = !SoundManager.isEnabled();
-      SoundManager.setEnabled(next, screenTouchEnabled && animationPausedByTouch);
-      audioToggleBtn.textContent = next ? 'সাউন্ড: অন' : 'সাউন্ড: অফ';
-      audioToggleBtn.classList.toggle('active', next);
-    });
-
-    function setScreenTouchEnabled(enabled) {
-      screenTouchEnabled = enabled;
-      if (!enabled) {
-        animationPausedByTouch = false;
-      }
-      touchToggleBtn.textContent = screenTouchEnabled ? 'টাচ: অন' : 'টাচ: অফ';
-      touchToggleBtn.classList.toggle('active', screenTouchEnabled);
-    }
-
-    touchToggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      SoundManager.unlockAndPlay(false);
-      setScreenTouchEnabled(!screenTouchEnabled);
-    });
 
     function createSvgPinElement(place) {
       const wrap = document.createElement('div');
@@ -1400,6 +1306,7 @@
     }
 
     function getExclusiveCalloutReveal(elapsedSec, startSec, endSec) {
+      if (!SHOW_TOP_CALLOUT_CARDS) return 0;
       if (elapsedSec < startSec || elapsedSec >= endSec) return 0;
       const inProg = Math.min(1, (elapsedSec - startSec) / 0.35);
       const outProg = Math.min(1, (endSec - elapsedSec) / 0.30);
@@ -2071,7 +1978,7 @@
     }
 
     function drawPureLineCallout(pt, areaTitleText, kmValue, revealProgress) {
-      if (revealProgress <= 0.01) return;
+      if (!SHOW_TOP_CALLOUT_CARDS || revealProgress <= 0.01) return;
       const p = Math.max(0, Math.min(1, revealProgress));
       const s = projectLatLngToScreen(pt.lat, pt.lng);
 
@@ -2306,57 +2213,7 @@
       requestAnimationFrame(stepFrame);
     }
 
-    const toggleNodesBtn = document.getElementById('toggleNodesBtn');
-    toggleNodesBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
-      CONFIG.showNodeMarkers = !CONFIG.showNodeMarkers;
-      toggleNodesBtn.textContent = CONFIG.showNodeMarkers ? 'পয়েন্ট ও ভায়া: চালু' : 'পয়েন্ট ও ভায়া: বন্ধ';
-      toggleNodesBtn.classList.toggle('active', CONFIG.showNodeMarkers);
-    });
-
-    document.getElementById('zoomInBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      zoomAtPoint(0.7, vw / 2, vh / 2);
-    });
-    document.getElementById('zoomOutBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      zoomAtPoint(-0.7, vw / 2, vh / 2);
-    });
-    document.getElementById('resetViewBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      SoundManager.unlockAndPlay(screenTouchEnabled && animationPausedByTouch);
-      autoCameraActive = false;
-      cam.lat = POINT_3.lat; cam.lng = POINT_3.lng;
-      cam.zoom = CONFIG.endReturnZoomZ; cam.rotZ = CONFIG.rotOscBaseDeg;
-      cam.tiltX = CONFIG.tiltDeg; cam.posZ = CONFIG.returnPosZ;
-    });
-    document.getElementById('replayBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      restart();
-    });
-    document.getElementById('fullBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      animationPausedByTouch = false;
-      SoundManager.unlockAndPlay(false);
-      elapsed = TOTAL_DURATION_SEC; continuousTime = TOTAL_DURATION_SEC;
-      drawnBorderPts = borderLineMetrics.pts.slice();
-      drawnPathPts = FULL_CANAL_PATH; currentHeadPt = POINT_3;
-      isStayingAtPoint1 = false; isStayingAtPoint2 = false;
-      waterFlowActive = false; isLightBluePhase = true;
-      returnFlowPts = returnBackMetrics.pts.slice(); isReturningBack = false;
-      bufferReveal01 = 1;
-      callout1Reveal = 0; callout2Reveal = 0; callout3Reveal = 0; callout4Reveal = 0;
-      point2WaveAlpha = 1; point3WaveAlpha = 1;
-      autoCameraActive = false;
-      cam.lat = POINT_3.lat; cam.lng = POINT_3.lng;
-      cam.zoom = CONFIG.endReturnZoomZ; cam.rotZ = CONFIG.rotOscBaseDeg;
-      cam.tiltX = CONFIG.tiltDeg; cam.posZ = CONFIG.returnPosZ;
-      updateDynamicCarouselAnimation(TOTAL_DURATION_SEC);
-    });
-
     SoundManager.initBgMusic();
-    setScreenTouchEnabled(true);
     restart();
     render(0);
     requestAnimationFrame(stepFrame);
