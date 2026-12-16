@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenStreetMap - 3px Blue Dashed Border & Light Blue Slim Canal</title>
+  <title>OpenStreetMap - 2nd Slide Layered Area Graph Animation (0-5s)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -145,6 +145,40 @@
       text-align: left;
     }
 
+    /* ২য় স্লাইডে বাম কার্ডে গ্রাফ মোড সক্রিয় হলে পুরো নিচের অংশ জুড়ে গ্রাফ বসবে */
+    .formula-left-zone.graph-mode {
+      padding: 6px 5px 3px 5px;
+    }
+
+    .formula-left-zone.graph-mode .formula-text-block {
+      display: none;
+    }
+
+    .formula-left-zone.graph-mode .card-graph-wrap {
+      display: block;
+    }
+
+    .formula-text-block {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .card-graph-wrap {
+      display: none;
+      width: 100%;
+      height: 60px;
+      margin-top: 2px;
+      position: relative;
+    }
+
+    .card-graph-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
     .inner-mini-card {
       grid-column: span 1;
       align-items: center;
@@ -168,6 +202,8 @@
       line-height: 1.2;
       white-space: nowrap;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+      position: relative;
+      z-index: 2;
     }
 
     .inner-mini-card .card-top-badge {
@@ -276,10 +312,15 @@
   <div id="carouselViewport">
     <div class="carousel-slide-deck" id="calcSlideDeckA">
       <div class="single-card-grid">
-        <div class="formula-left-zone">
+        <div class="formula-left-zone" id="leftZoneA">
           <span class="card-top-badge">সূত্র ১ কিলোমিটার</span>
-          <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
-          <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          <div class="formula-text-block">
+            <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+            <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          </div>
+          <div class="card-graph-wrap">
+            <canvas class="card-graph-canvas" id="graphCanvasA"></canvas>
+          </div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
@@ -302,10 +343,15 @@
 
     <div class="carousel-slide-deck" id="calcSlideDeckB">
       <div class="single-card-grid">
-        <div class="formula-left-zone">
+        <div class="formula-left-zone" id="leftZoneB">
           <span class="card-top-badge">সূত্র ১ কিলোমিটার</span>
-          <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
-          <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          <div class="formula-text-block">
+            <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+            <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          </div>
+          <div class="card-graph-wrap">
+            <canvas class="card-graph-canvas" id="graphCanvasB"></canvas>
+          </div>
         </div>
         <div class="inner-mini-card">
           <span class="card-top-badge">২৪ ঘণ্টায়</span>
@@ -395,6 +441,7 @@
       calcStepIntervalSec: 7.0,
       calcSlideTransitionSec: 0.72,
       leftSweepWindowSec: 5.0,
+      graphAnimDurationSec: 5.0,
 
       rotOscStartSec: 35.0,
       rotOscEndSec: 55.0,
@@ -467,6 +514,8 @@
     const calcSlideDeckA = document.getElementById('calcSlideDeckA');
     const calcSlideDeckB = document.getElementById('calcSlideDeckB');
     const slideDecks = [calcSlideDeckA, calcSlideDeckB];
+    const leftZones = [document.getElementById('leftZoneA'), document.getElementById('leftZoneB')];
+    const graphCanvases = [document.getElementById('graphCanvasA'), document.getElementById('graphCanvasB')];
 
     /* স্ক্রিন টাচ অন/অফ স্টেট */
     let screenTouchEnabled = true;
@@ -679,6 +728,138 @@
       return 1 - Math.pow(1 - t, 4);
     }
 
+    function easeOutBack(t) {
+      const c1 = 1.35;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    /* ২য় স্লাইডের বাম কার্ডের জন্য ভিডিও অনুরূপ লেয়ার্ড এরিয়া ও লাইন গ্রাফ (০-৫ সেকেন্ড অ্যানিমেশন) */
+    const GRAPH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+    const GRAPH_PINK_VALUES = [0.02, 0.30, 0.14, 0.28, 0.54, 0.48, 0.72, 0.85, 0.56, 0.38, 0.34, 0.70, 0.28];
+    const GRAPH_ORANGE_VALUES = [0.02, 0.18, 0.11, 0.24, 0.42, 0.62, 0.48, 0.28, 0.16, 0.21, 0.26, 0.62, 0.42];
+    const GRAPH_LINE_NODES = [
+      { idx: 1, val: 0.40 },
+      { idx: 4, val: 0.52 },
+      { idx: 6, val: 0.82 },
+      { idx: 7, val: 0.94 },
+      { idx: 11, val: 0.76 }
+    ];
+
+    function renderLayeredAreaGraph(canvas, stepElapsed, isActive) {
+      if (!canvas) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rectW = Math.max(120, Math.round(canvas.clientWidth || 168));
+      const rectH = Math.max(48, Math.round(canvas.clientHeight || 60));
+      const targetW = Math.round(rectW * dpr);
+      const targetH = Math.round(rectH * dpr);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, rectW, rectH);
+
+      if (!isActive) {
+        ctx.restore();
+        return;
+      }
+
+      /* ০ থেকে ৫ সেকেন্ডের মধ্যে বেসলাইন থেকে পূর্ণ উচ্চতায় ওঠার অ্যানিমেশন */
+      const animDur = CONFIG.graphAnimDurationSec;
+      const p01 = Math.max(0, Math.min(1, stepElapsed / animDur));
+      const lineGrowth = easeOutBack(Math.min(1, p01 / 0.72));
+      const pinkGrowth = easeOutQuart(Math.max(0, Math.min(1, (p01 - 0.12) / 0.72)));
+      const orangeGrowth = easeOutQuart(Math.max(0, Math.min(1, (p01 - 0.24) / 0.76)));
+
+      /* ৫ সেকেন্ড পূর্ণ হওয়ার পর হালকা জীবন্ত শ্বাস-প্রশ্বাস পালস */
+      const postPulse = p01 >= 1 ? 1 + Math.sin((stepElapsed - animDur) * 2.4) * 0.03 : 1;
+
+      const padLeft = 4;
+      const padRight = 4;
+      const padTop = 6;
+      const padBottom = 11;
+      const plotW = rectW - padLeft - padRight;
+      const plotH = rectH - padTop - padBottom;
+      const baseY = padTop + plotH;
+
+      const count = GRAPH_PINK_VALUES.length;
+      const xAt = (i) => padLeft + (i / (count - 1)) * plotW;
+
+      /* ১. পেছনের হালকা গোলাপি এরিয়া লেয়ার */
+      ctx.beginPath();
+      ctx.moveTo(xAt(0), baseY);
+      for (let i = 0; i < count; i++) {
+        const h = GRAPH_PINK_VALUES[i] * plotH * pinkGrowth * postPulse;
+        ctx.lineTo(xAt(i), baseY - h);
+      }
+      ctx.lineTo(xAt(count - 1), baseY);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.34)';
+      ctx.fill();
+
+      /* ২. সামনের গাঢ় কমলা-লাল এরিয়া লেয়ার */
+      ctx.beginPath();
+      ctx.moveTo(xAt(0), baseY);
+      for (let i = 0; i < count; i++) {
+        const h = GRAPH_ORANGE_VALUES[i] * plotH * orangeGrowth * postPulse;
+        ctx.lineTo(xAt(i), baseY - h);
+      }
+      ctx.lineTo(xAt(count - 1), baseY);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.80)';
+      ctx.fill();
+
+      /* ৩. বেসলাইন স্ট্রোক */
+      ctx.strokeStyle = 'rgba(234, 88, 12, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, baseY);
+      ctx.lineTo(rectW - padRight, baseY);
+      ctx.stroke();
+
+      /* ৪. উপরের কমলা কানেক্টিং লাইন ও ডট পয়েন্টসমূহ */
+      const nodeCoords = GRAPH_LINE_NODES.map((n) => {
+        const clampedGrowth = Math.max(0, lineGrowth);
+        const h = n.val * plotH * clampedGrowth * postPulse;
+        return { x: xAt(n.idx), y: baseY - h };
+      });
+
+      if (nodeCoords.length > 1) {
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(nodeCoords[0].x, nodeCoords[0].y);
+        for (let k = 1; k < nodeCoords.length; k++) {
+          ctx.lineTo(nodeCoords[k].x, nodeCoords[k].y);
+        }
+        ctx.stroke();
+      }
+
+      nodeCoords.forEach((pt) => {
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      /* ৫. নিচের Jan - Dec লেবেল */
+      ctx.font = '700 6.2px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let m = 0; m < GRAPH_MONTHS.length; m++) {
+        const mx = padLeft + ((m + 0.5) / GRAPH_MONTHS.length) * plotW;
+        ctx.fillText(GRAPH_MONTHS[m], mx, baseY + 2);
+      }
+
+      ctx.restore();
+    }
+
     const STEP_FX_PRESETS = [
       { anim: 'slide-whip', trans: 'T3-clip-path' },
       { anim: 'zoom-in', trans: 'T4-slide-push' },
@@ -692,7 +873,22 @@
       deck.style.filter = 'none';
     }
 
-    function updateLeftBoxSweep(deck, stepElapsed, isActiveDeck) {
+    function updateLeftBoxContent(deckIdx, stepIndex, stepElapsed, isActiveDeck) {
+      const deck = slideDecks[deckIdx];
+      const leftZone = leftZones[deckIdx];
+      const graphCanvas = graphCanvases[deckIdx];
+
+      /* দ্বিতীয় ৭-সেকেন্ডের কার্ডে (stepIndex === 1) গ্রাফ মোড চালু হবে */
+      const isSecondCardGraphMode = isActiveDeck && stepIndex === 1;
+      leftZone.classList.toggle('graph-mode', isSecondCardGraphMode);
+
+      if (isSecondCardGraphMode) {
+        renderLayeredAreaGraph(graphCanvas, stepElapsed, true);
+        return;
+      } else {
+        renderLayeredAreaGraph(graphCanvas, 0, false);
+      }
+
       const lines = deck.querySelectorAll('.formula-sweep-line');
       if (!lines.length) return;
 
@@ -807,11 +1003,11 @@
       const transDur = CONFIG.calcSlideTransitionSec;
 
       if (elapsedSec < startSec || elapsedSec > endSec) {
-        slideDecks.forEach((d) => {
+        slideDecks.forEach((d, idx) => {
           d.style.opacity = '0';
           d.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
           resetDeckFx(d);
-          updateLeftBoxSweep(d, 0, false);
+          updateLeftBoxContent(idx, 0, 0, false);
         });
         return;
       }
@@ -851,8 +1047,8 @@
         resetDeckFx(prevDeck);
       }
 
-      updateLeftBoxSweep(activeDeck, stepElapsed, true);
-      updateLeftBoxSweep(prevDeck, 0, false);
+      updateLeftBoxContent(activeIdx, stepIndex, stepElapsed, true);
+      updateLeftBoxContent(prevIdx, Math.max(0, stepIndex - 1), 0, false);
     }
 
     /* বর্ডার লাইন ট্রিম: ০ থেকে ৩ সেকেন্ডের মধ্যে প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট পর্যন্ত */
