@@ -303,7 +303,7 @@
       return val;
     }
 
-    /* প্রথম পয়েন্ট থেকে দ্বিতীয় পয়েন্ট বর্ডারের নতুন কোঅর্ডিনেটসমূহ */
+    /* প্রথম পয়েন্ট বর্ডার থেকে দ্বিতীয় পয়েন্ট বর্ডার বরাবর কোঅর্ডিনেটসমূহ (০-৩ সেকেন্ড ট্রিম) */
     const BORDER_LINE_NODES = [
       { id: 'border-1st', label: '1st point border', lat: 23.395673, lng: 90.973996 },
       { id: 'border-via-1', label: 'via 1', lat: 23.398156, lng: 90.972644 },
@@ -345,7 +345,7 @@
 
     const CONFIG = {
       borderTrimStartSec: 0.0,
-      borderTrimDurationSec: 3.0,
+      borderTrimEndSec: 3.0,
       borderLineColor: '#64748b',
       borderLineWidthPx: 5,
 
@@ -626,7 +626,7 @@
     }
 
     /* প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট বরাবর ৫px গ্রে লাইন মেট্রিক্স (০-৩ সেকেন্ড ট্রিম) */
-    const borderLineMetrics = buildSegmentMetrics(buildSmoothBendPath(BORDER_LINE_NODES, 24));
+    const borderLineMetrics = buildSegmentMetrics(buildSmoothBendPath(BORDER_LINE_NODES, 28));
 
     const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(0, 4), 24));
     const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(3, 8), 24));
@@ -822,12 +822,14 @@
       updateLeftBoxSweep(prevDeck, 0, false);
     }
 
+    /* বর্ডার লাইন ট্রিম: ০ থেকে ৩ সেকেন্ডের মধ্যে প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট পর্যন্ত */
     function evaluateBorderLineTrimAt(elapsedSec) {
-      const start = CONFIG.borderTrimStartSec;
-      const dur = Math.max(0.01, CONFIG.borderTrimDurationSec);
-      const rawRatio = (elapsedSec - start) / dur;
-      const ratio01 = Math.max(0, Math.min(1, rawRatio));
-      return sampleSegmentAtRatio(borderLineMetrics, ratio01).subPts;
+      const startSec = CONFIG.borderTrimStartSec;
+      const endSec = CONFIG.borderTrimEndSec;
+      const dur = Math.max(0.01, endSec - startSec);
+      const linearT = Math.max(0, Math.min(1, (elapsedSec - startSec) / dur));
+      const trimmedRatio = easeInOutCubic(linearT);
+      return sampleSegmentAtRatio(borderLineMetrics, trimmedRatio).subPts;
     }
 
     function evaluateCanalTrimAt(elapsedSec) {
