@@ -1,4 +1,1477 @@
-{shade.r}, ${shade.g}, ${shade.b}, ${(shade.a * stepEase).toFixed(3)})`;
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenStreetMap - Alternating Formula & Graph Cards (5s-55s)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #e5e3df; overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #stage {
+      position: relative; width: 100vw; height: 100vh;
+      overflow: hidden; background: #e5e3df;
+      cursor: pointer;
+      perspective: 1400px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #stage.dragging { cursor: grabbing; }
+
+    #mapWorld {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform-origin: center center;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    #osmCanvas, #geoCanvas {
+      position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+    }
+    #osmCanvas { z-index: 1; }
+    #geoCanvas { z-index: 2; pointer-events: none; }
+
+    #pinsLayer {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100vw; height: 100vh;
+      z-index: 12;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .locked-pin-item {
+      position: fixed;
+      left: 0; top: 0;
+      transform-origin: 0px 0px;
+      will-change: transform;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      writing-mode: horizontal-tb;
+      text-orientation: mixed;
+    }
+
+    .locked-pin-svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .locked-pin-label {
+      margin-left: 2px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
+      line-height: 1.1;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    #hudCanvas {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100vw; height: 100vh;
+      z-index: 15;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* ক্যারোসেল স্লাইড ট্র্যাক: নিচ থেকে ১ ইঞ্চি (96px) উপরে সেন্টার বরাবর */
+    #carouselViewport {
+      position: fixed;
+      left: 50%;
+      bottom: 96px;
+      z-index: 22;
+      width: min(88vw, 368px);
+      height: 110px;
+      transform: translate3d(-50%, 0, 0);
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .carousel-slide-deck {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0;
+      opacity: 0;
+      transform: translate3d(0, 26px, 0) scale(0.92);
+      transform-origin: center top;
+      will-change: transform, opacity, filter, clip-path;
+    }
+
+    .single-card-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      align-items: stretch;
+      background: transparent;
+    }
+
+    /* তিনটি কার্ডের স্বচ্ছ ব্যাকগ্রাউন্ড, 8px বর্ডার রেডিয়াস ও চিকন সলিড কালো বর্ডার */
+    .formula-left-zone,
+    .inner-mini-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 98px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 8px 6px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid #0f172a;
+      color: #0f172a;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
+    }
+
+    .formula-left-zone {
+      grid-column: span 2;
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    /* গ্রাফ মোড সক্রিয় হলে বাম কার্ডের টাইটেল ও নিচের গ্রাফের লেআউট */
+    .formula-left-zone.graph-mode {
+      padding: 6px 5px 3px 5px;
+    }
+
+    .formula-left-zone.graph-mode .card-top-badge {
+      font-size: 9.8px;
+      padding: 3px 5px;
+      letter-spacing: -0.25px;
+    }
+
+    .formula-left-zone.graph-mode .formula-text-block {
+      display: none;
+    }
+
+    .formula-left-zone.graph-mode .card-graph-wrap {
+      display: block;
+    }
+
+    .formula-text-block {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .card-graph-wrap {
+      display: none;
+      width: 100%;
+      height: 60px;
+      margin-top: 2px;
+      position: relative;
+    }
+
+    .card-graph-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .inner-mini-card {
+      grid-column: span 1;
+      align-items: center;
+      text-align: center;
+      padding: 8px 3px;
+    }
+
+    /* বাম ও ডানের সব কার্ডের উপরের ট্যাগের হলুদ হাইলাইট ৩০% ট্রান্সপারেন্ট (70% অপাসিটি) */
+    .card-top-badge {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(250, 204, 21, 0.70);
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-shadow: none;
+      line-height: 1.2;
+      white-space: nowrap;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+      position: relative;
+      z-index: 2;
+    }
+
+    .inner-mini-card .card-top-badge {
+      font-size: 9.4px;
+      padding: 3px 4px;
+      letter-spacing: -0.25px;
+    }
+
+    /* বাম বক্সের নিচের লেখাগুলোর বাম থেকে ডানে সুইপ অ্যানিমেশন */
+    .formula-sweep-line {
+      display: block;
+      width: 100%;
+      clip-path: inset(0% 100% 0% 0%);
+      -webkit-clip-path: inset(0% 100% 0% 0%);
+      transform: translate3d(-12px, 0, 0);
+      opacity: 0;
+      will-change: clip-path, transform, opacity;
+    }
+
+    .formula-math-main {
+      font-size: 9.8px;
+      font-weight: 800;
+      color: #0f172a;
+      background: transparent;
+      line-height: 1.25;
+      margin-top: 4px;
+    }
+
+    .formula-math-sub {
+      font-size: 8.6px;
+      font-weight: 700;
+      color: #1e293b;
+      background: transparent;
+      line-height: 1.2;
+    }
+
+    /* সংখ্যা ও কিউসেক এককের মাঝখানে পরিষ্কার স্কেল ও ফাঁকা জায়গা */
+    .inner-mini-val {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      margin: 4px 0 2px;
+      max-width: 100%;
+    }
+
+    .inner-mini-num {
+      display: block;
+      font-size: 11.4px;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+
+    .inner-mini-unit {
+      display: block;
+      font-size: 9.8px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+
+    .inner-mini-sub {
+      font-size: 8.2px;
+      font-weight: 700;
+      color: #0f172a;
+      background: transparent;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95);
+      max-width: 100%;
+      line-height: 1.15;
+    }
+
+    .top-bar { position: fixed; top: 14px; right: 14px; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      border: 1px solid rgba(168, 85, 247, 0.45); padding: 6px 10px;
+      border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: rgba(168, 85, 247, 0.25); }
+    .btn.active { background: rgba(168, 85, 247, 0.45); border-color: #facc15; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <button class="btn" id="touchToggleBtn">টাচ: অন</button>
+    <button class="btn" id="toggleNodesBtn">পয়েন্ট ও ভায়া: বন্ধ</button>
+    <button class="btn" id="zoomInBtn">+ জুম</button>
+    <button class="btn" id="zoomOutBtn">- আনজুম</button>
+    <button class="btn" id="resetViewBtn">টার্গেট Z 15</button>
+    <button class="btn" id="replayBtn">আবার চালান</button>
+    <button class="btn" id="fullBtn">সম্পূর্ণ লাইন</button>
+  </div>
+
+  <div id="stage">
+    <div id="mapWorld">
+      <canvas id="osmCanvas"></canvas>
+      <canvas id="geoCanvas"></canvas>
+    </div>
+    <div id="pinsLayer"></div>
+    <canvas id="hudCanvas"></canvas>
+  </div>
+
+  <!-- ৫ সেকেন্ড থেকে ৫৫ সেকেন্ড পর্যন্ত প্রতি ৭ সেকেন্ড পরপর সূত্র কার্ড ও গ্রাফ কার্ডের পর্যায়ক্রমিক ক্যারোসেল -->
+  <div id="carouselViewport">
+    <div class="carousel-slide-deck" id="calcSlideDeckA">
+      <div class="single-card-grid">
+        <div class="formula-left-zone" id="leftZoneA">
+          <span class="card-top-badge" id="leftBadgeA">সূত্র ১ কিলোমিটার</span>
+          <div class="formula-text-block">
+            <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+            <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          </div>
+          <div class="card-graph-wrap">
+            <canvas class="card-graph-canvas" id="graphCanvasA"></canvas>
+          </div>
+        </div>
+        <div class="inner-mini-card">
+          <span class="card-top-badge">২৪ ঘণ্টায়</span>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">১৮.৩৯</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
+          <div class="inner-mini-sub">৮৬,৪০০ সে.</div>
+        </div>
+        <div class="inner-mini-card">
+          <span class="card-top-badge">দৈনিক ৮ ঘণ্টায়</span>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">৫৫.১৮</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
+          <div class="inner-mini-sub">২৮,৮০০ সে.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="carousel-slide-deck" id="calcSlideDeckB">
+      <div class="single-card-grid">
+        <div class="formula-left-zone" id="leftZoneB">
+          <span class="card-top-badge" id="leftBadgeB">দৈনিক পানি সরবরাহের গড় হার</span>
+          <div class="formula-text-block">
+            <div class="formula-math-main formula-sweep-line">V = ১০০০×১৫×৩ = ৪৫,০০০ m³</div>
+            <div class="formula-math-sub formula-sweep-line">Q = (৪৫,০০০ × ৩৫.৩১৫) ÷ সেকেন্ড</div>
+          </div>
+          <div class="card-graph-wrap">
+            <canvas class="card-graph-canvas" id="graphCanvasB"></canvas>
+          </div>
+        </div>
+        <div class="inner-mini-card">
+          <span class="card-top-badge">২৪ ঘণ্টায়</span>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">১৮.৩৯</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
+          <div class="inner-mini-sub">৮৬,৪০০ সে.</div>
+        </div>
+        <div class="inner-mini-card">
+          <span class="card-top-badge">দৈনিক ৮ ঘণ্টায়</span>
+          <div class="inner-mini-val">
+            <span class="inner-mini-num">৫৫.১৮</span>
+            <span class="inner-mini-unit">কিউসেক</span>
+          </div>
+          <div class="inner-mini-sub">২৮,৮০০ সে.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function dms(deg, min, sec, dir) {
+      let val = deg + min / 60 + sec / 3600;
+      if (dir === 'S' || dir === 'W') val = -val;
+      return val;
+    }
+
+    /* প্রথম পয়েন্ট বর্ডার থেকে দ্বিতীয় পয়েন্ট বর্ডার বরাবর কোঅর্ডিনেটসমূহ (০-৩ সেকেন্ড ট্রিম) */
+    const BORDER_LINE_NODES = [
+      { id: 'border-1st', label: '1st point border', lat: 23.395673, lng: 90.973996 },
+      { id: 'border-via-1', label: 'via 1', lat: 23.398156, lng: 90.972644 },
+      { id: 'border-via-2', label: 'via 2', lat: 23.400480, lng: 90.970069 },
+      { id: 'border-via-3', label: 'via 3', lat: 23.403395, lng: 90.969640 },
+      { id: 'border-2nd', label: '2nd point border', lat: 23.407708, lng: 90.971228 }
+    ];
+
+    const ROUTE_NODES = [
+      { id: 'trim-0', label: 'পয়েন্ট 1', type: 'point', lat: dms(23, 24, 4.89, 'N'), lng: dms(90, 58, 11.76, 'E') },
+      { id: 'via-1', label: 'ভায়া 1', type: 'via', lat: 23.400591168650188, lng: 90.96797107624579 },
+      { id: 'via-2', label: 'ভায়া 2', type: 'via', lat: 23.400403184935648, lng: 90.96706828681177 },
+      { id: 'trim-1', label: 'পয়েন্ট 2', type: 'point', lat: dms(23, 23, 58.24, 'N'), lng: dms(90, 57, 51.90, 'E') },
+      { id: 'via-3', label: 'ভায়া 3', type: 'via', lat: 23.398975459004813, lng: 90.96309331778524 },
+      { id: 'via-4', label: 'ভায়া 4', type: 'via', lat: 23.39882530078426, lng: 90.96222964645563 },
+      { id: 'via-5', label: 'ভায়া 5', type: 'via', lat: 23.39911999463131, lng: 90.95989692757055 },
+      { id: 'point-3', label: 'পয়েন্ট 3', type: 'point', lat: 23.399014014101642, lng: 90.9583189425169 }
+    ];
+
+    const POINT_1 = { lat: ROUTE_NODES[0].lat, lng: ROUTE_NODES[0].lng };
+    const POINT_2 = { lat: ROUTE_NODES[3].lat, lng: ROUTE_NODES[3].lng };
+    const POINT_3 = { lat: ROUTE_NODES[7].lat, lng: ROUTE_NODES[7].lng };
+    const BACK_VIA_4_TARGET = { lat: ROUTE_NODES[5].lat, lng: ROUTE_NODES[5].lng };
+
+    const LOCKED_PLACES = [
+      { lat: 23.39851681467336, lng: 90.96366516098377, name: 'পাইকেরকরতলা', sizeMultiplier: 0.90 },
+      { lat: 23.40037751149259, lng: 90.95744546083051, name: 'কাদুটি মাঠ', sizeMultiplier: 1.00 },
+      { lat: 23.398191640951996, lng: 90.95863645422172, name: 'চাঁদসার মাঠ', sizeMultiplier: 1.00 },
+      { lat: 23.40066962207152, lng: 90.96332214936794, name: 'কাদুটি গ্রাম', sizeMultiplier: 0.90 }
+    ];
+
+    const TOP_TITLE_1 = 'কাদুটি গ্রামের দক্ষিনে বয়ে যাওয়া খালটি';
+    const TOP_TITLE_2 = 'কালাখাল নামে পরিচিত';
+
+    const CALLOUT_1_TITLE = 'চান্দিনা উপজেলা বর্ডার লাইন';
+    const CALLOUT_2_TITLE = 'কাদুটি বাজার ব্রীজ';
+    const CALLOUT_3_TITLE = 'কাদুটি-চাঁদসার মাঠ';
+    const CALLOUT_4_TITLE = 'কাদুটি-চাঁদসার মাঠ';
+
+    const FORMULA_CARD_TITLE = 'সূত্র ১ কিলোমিটার';
+    const GRAPH_CARD_TITLE = 'দৈনিক পানি সরবরাহের গড় হার';
+
+    const CONFIG = {
+      borderTrimStartSec: 0.0,
+      borderTrimEndSec: 3.0,
+      borderLineColor: '#2563eb',
+      borderLineWidthPx: 3,
+      borderLineDash: [10, 7],
+
+      point1HoldSec: 5.0,
+      step1TrimSec: 5.0,
+      point2HoldSec: 5.0,
+      step2TrimSec: 7.0,
+      point3HoldSec: 2.0,
+      returnBackDurationSec: 8.0,
+      via4CalloutSec: 5.0,
+      extraStepwiseSpreadSec: 18.0,
+
+      calcCardStartSec: 5.0,
+      calcCardEndSec: 55.0,
+      calcStepIntervalSec: 7.0,
+      calcSlideTransitionSec: 0.72,
+      leftSweepWindowSec: 5.0,
+      graphAnimDurationSec: 5.0,
+
+      rotOscStartSec: 35.0,
+      rotOscEndSec: 55.0,
+      rotOscBaseDeg: -25.0,
+      rotOscPeakDeg: 25.0,
+
+      endCenterStartSec: 48.0,
+      endCenterArriveSec: 50.0,
+      bufferHalfWidthMeters: 400,
+
+      tileSize: 256,
+      osmTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      canalWhiteWidth: 8.5,
+      canalWhiteColor: '#ffffff',
+      canalBlueFlowColor: '#1d4ed8',
+      canalBlueWaveColor: '#60a5fa',
+      canalLightBlueColor: '#38bdf8',
+      canalLightBlueWidth: 6.2,
+      canalBlueFlowWidth: 3.8,
+      minZoom: 4,
+      maxZoom: 19,
+      startZoomZ: 14.5,
+      midRiseZoomZ: 16.0,
+      finalTargetZoomZ: 17.5,
+      endReturnZoomZ: 15.0,
+      tiltDeg: 50,
+      initialPosZ: 37.1,
+      initialRotationDeg: -3.8,
+      maxTranslateZ: 140,
+      returnPosZ: 35,
+      finalRotationDeg: -45,
+      returnLightRotDeg: -51,
+      perspectivePx: 1400,
+      steadyScale: 1.55,
+      waveColors: ['#00f5d4', '#ff595e', '#ffca3a'],
+      lilacLeaderColor: '#a855f7',
+      topTitleFontSizePx: 18,
+      calloutTitleFontSizePx: 12,
+      topOffsetPx: 92,
+      yellowBoxHighlight: '#facc15',
+      pinWidthPx: 18,
+      pinHeightPx: 23,
+      showNodeMarkers: false
+    };
+
+    const T_P1_END = CONFIG.point1HoldSec;
+    const T_P2_ARRIVE = T_P1_END + CONFIG.step1TrimSec;
+    const T_P2_END = T_P2_ARRIVE + CONFIG.point2HoldSec;
+    const T_P3_ARRIVE = T_P2_END + CONFIG.step2TrimSec;
+    const T_P3_END = T_P3_ARRIVE + CONFIG.point3HoldSec;
+    const T_VIA4_ARRIVE = T_P3_END + CONFIG.returnBackDurationSec;
+    const T_VIA4_CALLOUT_END = T_VIA4_ARRIVE + CONFIG.via4CalloutSec;
+    const TOTAL_DURATION_SEC = T_VIA4_CALLOUT_END + CONFIG.extraStepwiseSpreadSec;
+
+    const C1_START = 0.4, C1_END = 5.0;
+    const C2_START = T_P2_ARRIVE, C2_END = T_P2_END;
+    const C3_START = T_P3_ARRIVE, C3_END = T_P3_END;
+    const C4_START = T_VIA4_ARRIVE, C4_END = T_VIA4_CALLOUT_END;
+
+    const stage = document.getElementById('stage');
+    const mapWorld = document.getElementById('mapWorld');
+    const osmCanvas = document.getElementById('osmCanvas');
+    const osmCtx = osmCanvas.getContext('2d');
+    const geoCanvas = document.getElementById('geoCanvas');
+    const geoCtx = geoCanvas.getContext('2d');
+    const pinsLayer = document.getElementById('pinsLayer');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hudCtx = hudCanvas.getContext('2d');
+
+    const calcSlideDeckA = document.getElementById('calcSlideDeckA');
+    const calcSlideDeckB = document.getElementById('calcSlideDeckB');
+    const slideDecks = [calcSlideDeckA, calcSlideDeckB];
+    const leftZones = [document.getElementById('leftZoneA'), document.getElementById('leftZoneB')];
+    const leftBadges = [document.getElementById('leftBadgeA'), document.getElementById('leftBadgeB')];
+    const graphCanvases = [document.getElementById('graphCanvasA'), document.getElementById('graphCanvasB')];
+
+    /* স্ক্রিন টাচ অন/অফ স্টেট */
+    let screenTouchEnabled = true;
+    let animationPausedByTouch = false;
+    const touchToggleBtn = document.getElementById('touchToggleBtn');
+
+    function setScreenTouchEnabled(enabled) {
+      screenTouchEnabled = enabled;
+      if (!enabled) {
+        animationPausedByTouch = false;
+      }
+      touchToggleBtn.textContent = screenTouchEnabled ? 'টাচ: অন' : 'টাচ: অফ';
+      touchToggleBtn.classList.toggle('active', screenTouchEnabled);
+    }
+
+    touchToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setScreenTouchEnabled(!screenTouchEnabled);
+    });
+
+    function createSvgPinElement(place) {
+      const wrap = document.createElement('div');
+      wrap.className = 'locked-pin-item';
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('class', 'locked-pin-svg');
+      svg.setAttribute('width', String(CONFIG.pinWidthPx));
+      svg.setAttribute('height', String(CONFIG.pinHeightPx));
+      svg.setAttribute('viewBox', '0 0 24 30');
+
+      const bodyPath = document.createElementNS(svgNS, 'path');
+      bodyPath.setAttribute('d', 'M12 1.5C6.48 1.5 2 5.98 2 11.5C2 18.8 12 30 12 30C12 30 22 18.8 22 11.5C22 5.98 17.52 1.5 12 1.5Z');
+      bodyPath.setAttribute('fill', '#ffffff');
+      bodyPath.setAttribute('stroke', '#475569');
+      bodyPath.setAttribute('stroke-width', '1.8');
+
+      const outerRing = document.createElementNS(svgNS, 'circle');
+      outerRing.setAttribute('cx', '12');
+      outerRing.setAttribute('cy', '11.5');
+      outerRing.setAttribute('r', '5.8');
+      outerRing.setAttribute('fill', '#6b8299');
+
+      const innerDot = document.createElementNS(svgNS, 'circle');
+      innerDot.setAttribute('cx', '12');
+      innerDot.setAttribute('cy', '11.5');
+      innerDot.setAttribute('r', '2.3');
+      innerDot.setAttribute('fill', '#ffffff');
+
+      svg.appendChild(bodyPath);
+      svg.appendChild(outerRing);
+      svg.appendChild(innerDot);
+
+      const label = document.createElement('span');
+      label.className = 'locked-pin-label';
+      label.textContent = place.name;
+
+      wrap.appendChild(svg);
+      wrap.appendChild(label);
+      pinsLayer.appendChild(wrap);
+      return wrap;
+    }
+
+    const pinDomItems = LOCKED_PLACES.map((p) => createSvgPinElement(p));
+
+    let vw = 0, vh = 0;
+    let cw = 0, ch = 0;
+
+    function resize() {
+      vw = Math.max(1, window.innerWidth);
+      vh = Math.max(1, window.innerHeight);
+
+      const safeSize = Math.min(3400, Math.ceil(Math.hypot(vw, vh) * 1.85));
+      cw = safeSize;
+      ch = safeSize;
+
+      mapWorld.style.width = cw + 'px';
+      mapWorld.style.height = ch + 'px';
+      osmCanvas.width = cw;
+      osmCanvas.height = ch;
+      geoCanvas.width = cw;
+      geoCanvas.height = ch;
+
+      hudCanvas.width = vw;
+      hudCanvas.height = vh;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const osmCache = new Map();
+    function fetchOsmTile(z, x, y) {
+      const key = `${z}/${x}/${y}`;
+      if (osmCache.has(key)) return osmCache.get(key);
+      const entry = { img: new Image(), loaded: false, failed: false };
+      entry.img.crossOrigin = 'anonymous';
+      entry.img.onload = () => { if (entry.img.naturalWidth > 0) entry.loaded = true; };
+      entry.img.onerror = () => { entry.failed = true; };
+      entry.img.src = CONFIG.osmTemplate.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+      osmCache.set(key, entry);
+      return entry;
+    }
+
+    function toWorldPx(lat, lng, zoom) {
+      const scale = CONFIG.tileSize * Math.pow(2, zoom);
+      const x = ((lng + 180) / 360) * scale;
+      const cLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+      const rad = (cLat * Math.PI) / 180;
+      const mercN = Math.log(Math.tan(Math.PI / 4 + rad / 2));
+      const y = scale / 2 - (scale * mercN) / (2 * Math.PI);
+      return { x, y };
+    }
+
+    function worldPxToLatLng(wx, wy, zoom) {
+      const scale = CONFIG.tileSize * Math.pow(2, zoom);
+      const lng = (wx / scale) * 360 - 180;
+      const mercN = Math.PI - (2 * Math.PI * wy) / scale;
+      const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(mercN) - Math.exp(-mercN)));
+      return { lat, lng };
+    }
+
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const lat1 = (a.lat * Math.PI) / 180;
+      const lat2 = (b.lat * Math.PI) / 180;
+      const s = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    function buildSmoothBendPath(controlPts, stepsPerSegment = 24) {
+      if (controlPts.length <= 2) return controlPts.map((p) => ({ lat: p.lat, lng: p.lng }));
+      const out = [];
+      const n = controlPts.length;
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = controlPts[Math.max(0, i - 1)];
+        const p1 = controlPts[i];
+        const p2 = controlPts[i + 1];
+        const p3 = controlPts[Math.min(n - 1, i + 2)];
+        for (let s = 0; s < stepsPerSegment; s++) {
+          const t = s / stepsPerSegment;
+          const t2 = t * t, t3 = t2 * t;
+          const lat = 0.5 * ((2 * p1.lat) + (-p0.lat + p2.lat) * t + (2 * p0.lat - 5 * p1.lat + 4 * p2.lat - p3.lat) * t2 + (-p0.lat + 3 * p1.lat - 3 * p2.lat + p3.lat) * t3);
+          const lng = 0.5 * ((2 * p1.lng) + (-p0.lng + p2.lng) * t + (2 * p0.lng - 5 * p1.lng + 4 * p2.lng - p3.lng) * t2 + (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lng) * t3);
+          out.push({ lat, lng });
+        }
+      }
+      out.push({ lat: controlPts[n - 1].lat, lng: controlPts[n - 1].lng });
+      return out;
+    }
+
+    function buildSegmentMetrics(pts) {
+      const cumLengths = [0];
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        total += haversineMeters(pts[i - 1], pts[i]);
+        cumLengths.push(total);
+      }
+      return { pts, cumLengths, totalMeters: total };
+    }
+
+    function sampleSegmentAtRatio(segMetrics, ratio01) {
+      const r = Math.max(0, Math.min(1, ratio01));
+      const { pts, cumLengths, totalMeters } = segMetrics;
+      if (pts.length === 0) return { subPts: [], headPt: POINT_1, meters: 0 };
+      if (r <= 0) return { subPts: [pts[0]], headPt: pts[0], meters: 0 };
+      if (r >= 1) return { subPts: pts.slice(), headPt: pts[pts.length - 1], meters: totalMeters };
+
+      const targetDist = totalMeters * r;
+      const subPts = [pts[0]];
+      let headPt = pts[0];
+
+      for (let k = 1; k < pts.length; k++) {
+        if (cumLengths[k] <= targetDist) {
+          subPts.push(pts[k]);
+          headPt = pts[k];
+        } else {
+          const d0 = cumLengths[k - 1];
+          const d1 = cumLengths[k];
+          const frac = d1 > d0 ? (targetDist - d0) / (d1 - d0) : 0;
+          headPt = {
+            lat: pts[k - 1].lat + (pts[k].lat - pts[k - 1].lat) * frac,
+            lng: pts[k - 1].lng + (pts[k].lng - pts[k - 1].lng) * frac
+          };
+          subPts.push(headPt);
+          break;
+        }
+      }
+      return { subPts, headPt, meters: targetDist };
+    }
+
+    /* প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট বরাবর ৩px নীল ড্যাস লাইন মেট্রিক্স (০-৩ সেকেন্ড ট্রিম) */
+    const borderLineMetrics = buildSegmentMetrics(buildSmoothBendPath(BORDER_LINE_NODES, 28));
+
+    const step1Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(0, 4), 24));
+    const step2Metrics = buildSegmentMetrics(buildSmoothBendPath(ROUTE_NODES.slice(3, 8), 24));
+    const returnBackMetrics = buildSegmentMetrics(buildSmoothBendPath([ROUTE_NODES[7], ROUTE_NODES[6], ROUTE_NODES[5]], 36));
+
+    const FULL_CANAL_PATH = [...step1Metrics.pts, ...step2Metrics.pts.slice(1)];
+    const step1Meters = step1Metrics.totalMeters;
+    const step2Meters = step2Metrics.totalMeters;
+    const totalCanalMeters = step1Meters + step2Meters;
+    const returnBackMeters = returnBackMetrics.totalMeters;
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.35;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    /* জোড় স্লাইডগুলোতে (২য়, ৪র্থ, ৬ষ্ঠ...) বাম কার্ডের জন্য লেয়ার্ড এরিয়া ও লাইন গ্রাফ (০-৫ সেকেন্ড অ্যানিমেশন) */
+    const GRAPH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+    const GRAPH_PINK_VALUES = [0.02, 0.30, 0.14, 0.28, 0.54, 0.48, 0.72, 0.85, 0.56, 0.38, 0.34, 0.70, 0.28];
+    const GRAPH_ORANGE_VALUES = [0.02, 0.18, 0.11, 0.24, 0.42, 0.62, 0.48, 0.28, 0.16, 0.21, 0.26, 0.62, 0.42];
+    const GRAPH_LINE_NODES = [
+      { idx: 1, val: 0.40 },
+      { idx: 4, val: 0.52 },
+      { idx: 6, val: 0.82 },
+      { idx: 7, val: 0.94 },
+      { idx: 11, val: 0.76 }
+    ];
+
+    function renderLayeredAreaGraph(canvas, stepElapsed, isActive) {
+      if (!canvas) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rectW = Math.max(120, Math.round(canvas.clientWidth || 168));
+      const rectH = Math.max(48, Math.round(canvas.clientHeight || 60));
+      const targetW = Math.round(rectW * dpr);
+      const targetH = Math.round(rectH * dpr);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, rectW, rectH);
+
+      if (!isActive) {
+        ctx.restore();
+        return;
+      }
+
+      /* ০ থেকে ৫ সেকেন্ডের মধ্যে বেসলাইন থেকে পূর্ণ উচ্চতায় ওঠার অ্যানিমেশন */
+      const animDur = CONFIG.graphAnimDurationSec;
+      const p01 = Math.max(0, Math.min(1, stepElapsed / animDur));
+      const lineGrowth = easeOutBack(Math.min(1, p01 / 0.72));
+      const pinkGrowth = easeOutQuart(Math.max(0, Math.min(1, (p01 - 0.12) / 0.72)));
+      const orangeGrowth = easeOutQuart(Math.max(0, Math.min(1, (p01 - 0.24) / 0.76)));
+
+      /* ৫ সেকেন্ড পূর্ণ হওয়ার পর হালকা জীবন্ত শ্বাস-প্রশ্বাস পালস */
+      const postPulse = p01 >= 1 ? 1 + Math.sin((stepElapsed - animDur) * 2.4) * 0.03 : 1;
+
+      const padLeft = 4;
+      const padRight = 4;
+      const padTop = 6;
+      const padBottom = 11;
+      const plotW = rectW - padLeft - padRight;
+      const plotH = rectH - padTop - padBottom;
+      const baseY = padTop + plotH;
+
+      const count = GRAPH_PINK_VALUES.length;
+      const xAt = (i) => padLeft + (i / (count - 1)) * plotW;
+
+      /* ১. পেছনের হালকা গোলাপি এরিয়া লেয়ার */
+      ctx.beginPath();
+      ctx.moveTo(xAt(0), baseY);
+      for (let i = 0; i < count; i++) {
+        const h = GRAPH_PINK_VALUES[i] * plotH * pinkGrowth * postPulse;
+        ctx.lineTo(xAt(i), baseY - h);
+      }
+      ctx.lineTo(xAt(count - 1), baseY);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.34)';
+      ctx.fill();
+
+      /* ২. সামনের গাঢ় কমলা-লাল এরিয়া লেয়ার */
+      ctx.beginPath();
+      ctx.moveTo(xAt(0), baseY);
+      for (let i = 0; i < count; i++) {
+        const h = GRAPH_ORANGE_VALUES[i] * plotH * orangeGrowth * postPulse;
+        ctx.lineTo(xAt(i), baseY - h);
+      }
+      ctx.lineTo(xAt(count - 1), baseY);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.80)';
+      ctx.fill();
+
+      /* ৩. বেসলাইন স্ট্রোক */
+      ctx.strokeStyle = 'rgba(234, 88, 12, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, baseY);
+      ctx.lineTo(rectW - padRight, baseY);
+      ctx.stroke();
+
+      /* ৪. উপরের কমলা কানেক্টিং লাইন ও ডট পয়েন্টসমূহ */
+      const nodeCoords = GRAPH_LINE_NODES.map((n) => {
+        const clampedGrowth = Math.max(0, lineGrowth);
+        const h = n.val * plotH * clampedGrowth * postPulse;
+        return { x: xAt(n.idx), y: baseY - h };
+      });
+
+      if (nodeCoords.length > 1) {
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(nodeCoords[0].x, nodeCoords[0].y);
+        for (let k = 1; k < nodeCoords.length; k++) {
+          ctx.lineTo(nodeCoords[k].x, nodeCoords[k].y);
+        }
+        ctx.stroke();
+      }
+
+      nodeCoords.forEach((pt) => {
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      /* ৫. নিচের Jan - Dec লেবেল */
+      ctx.font = '700 6.2px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let m = 0; m < GRAPH_MONTHS.length; m++) {
+        const mx = padLeft + ((m + 0.5) / GRAPH_MONTHS.length) * plotW;
+        ctx.fillText(GRAPH_MONTHS[m], mx, baseY + 2);
+      }
+
+      ctx.restore();
+    }
+
+    const STEP_FX_PRESETS = [
+      { anim: 'slide-whip', trans: 'T3-clip-path' },
+      { anim: 'zoom-in', trans: 'T4-slide-push' },
+      { anim: 'skew-warp', trans: 'T5-scale-dive' },
+      { anim: 'pendulum-swing', trans: 'T2-blur-dissolve' }
+    ];
+
+    function resetDeckFx(deck) {
+      deck.style.clipPath = 'none';
+      deck.style.webkitClipPath = 'none';
+      deck.style.filter = 'none';
+    }
+
+    /* প্রতি ৭ সেকেন্ড পরপর একবার সূত্র কার্ড (stepIndex জোড়: 0, 2, 4, 6) এবং পরেরবার গ্রাফ কার্ড (stepIndex বিজোড়: 1, 3, 5, 7) */
+    function updateLeftBoxContent(deckIdx, stepIndex, stepElapsed, isActiveDeck) {
+      const deck = slideDecks[deckIdx];
+      const leftZone = leftZones[deckIdx];
+      const leftBadge = leftBadges[deckIdx];
+      const graphCanvas = graphCanvases[deckIdx];
+
+      const isGraphCard = (stepIndex % 2) === 1;
+      leftZone.classList.toggle('graph-mode', isGraphCard);
+      leftBadge.textContent = isGraphCard ? GRAPH_CARD_TITLE : FORMULA_CARD_TITLE;
+
+      if (isGraphCard) {
+        renderLayeredAreaGraph(graphCanvas, stepElapsed, isActiveDeck);
+        return;
+      } else {
+        renderLayeredAreaGraph(graphCanvas, 0, false);
+      }
+
+      const lines = deck.querySelectorAll('.formula-sweep-line');
+      if (!lines.length) return;
+
+      if (!isActiveDeck) {
+        lines.forEach((el) => {
+          el.style.clipPath = 'inset(0% 100% 0% 0%)';
+          el.style.webkitClipPath = 'inset(0% 100% 0% 0%)';
+          el.style.transform = 'translate3d(-12px, 0, 0)';
+          el.style.opacity = '0';
+        });
+        return;
+      }
+
+      const totalSweepWindow = CONFIG.leftSweepWindowSec;
+      const count = lines.length;
+      const lineDur = totalSweepWindow / count;
+
+      lines.forEach((el, idx) => {
+        const startAt = idx * lineDur;
+        const rawP = Math.max(0, Math.min(1, (stepElapsed - startAt) / lineDur));
+        const eased = easeOutQuart(rawP);
+        const rightInset = ((1 - eased) * 100).toFixed(1);
+        const xShift = ((1 - eased) * -12).toFixed(1);
+
+        el.style.clipPath = `inset(0% ${rightInset}% 0% 0%)`;
+        el.style.webkitClipPath = `inset(0% ${rightInset}% 0% 0%)`;
+        el.style.transform = `translate3d(${xShift}px, 0, 0)`;
+        el.style.opacity = eased.toFixed(3);
+      });
+    }
+
+    function applyEnterFx(deck, preset, p, endFade) {
+      const easeP = easeOutQuart(p);
+      resetDeckFx(deck);
+
+      if (preset.anim === 'slide-whip') {
+        const whipX = (1 - easeP) * 95;
+        const whipSkew = (1 - easeP) * -10;
+        deck.style.transform = `translate3d(${whipX.toFixed(1)}%, 0px, 0) skewX(${whipSkew.toFixed(2)}deg) scale(${(0.94 + 0.06 * easeP).toFixed(3)})`;
+      } else if (preset.anim === 'zoom-in') {
+        const zScale = 0.72 + 0.28 * easeP;
+        deck.style.transform = `translate3d(0px, ${((1 - easeP) * 14).toFixed(1)}px, 0) scale(${zScale.toFixed(3)})`;
+      } else if (preset.anim === 'skew-warp') {
+        const skX = (1 - easeP) * 16;
+        const skY = (1 - easeP) * -8;
+        deck.style.transform = `translate3d(0px, 0px, 0) skew(${skX.toFixed(2)}deg, ${skY.toFixed(2)}deg) scale(${(0.92 + 0.08 * easeP).toFixed(3)})`;
+      } else if (preset.anim === 'pendulum-swing') {
+        const swingAngle = (1 - easeP) * 14;
+        const swingY = (1 - easeP) * 16;
+        deck.style.transform = `translate3d(0px, ${swingY.toFixed(1)}px, 0) rotate(${swingAngle.toFixed(2)}deg) scale(${(0.95 + 0.05 * easeP).toFixed(3)})`;
+      }
+
+      if (preset.trans === 'T3-clip-path') {
+        const insetRight = ((1 - easeP) * 100).toFixed(1);
+        const clipVal = `inset(0% ${insetRight}% 0% 0% round 8px)`;
+        deck.style.clipPath = clipVal;
+        deck.style.webkitClipPath = clipVal;
+        deck.style.opacity = endFade.toFixed(3);
+      } else if (preset.trans === 'T4-slide-push') {
+        deck.style.opacity = (easeP * endFade).toFixed(3);
+      } else if (preset.trans === 'T5-scale-dive') {
+        deck.style.opacity = (Math.min(1, easeP * 1.25) * endFade).toFixed(3);
+      } else if (preset.trans === 'T2-blur-dissolve') {
+        const blurPx = ((1 - easeP) * 6).toFixed(2);
+        deck.style.filter = `blur(${blurPx}px)`;
+        deck.style.opacity = (easeP * endFade).toFixed(3);
+      }
+    }
+
+    function applyExitFx(deck, preset, p, endFade) {
+      const easeOut = easeInOutCubic(p);
+      resetDeckFx(deck);
+
+      if (preset.anim === 'slide-whip') {
+        const outX = -easeOut * 95;
+        const outSkew = easeOut * 10;
+        deck.style.transform = `translate3d(${outX.toFixed(1)}%, 0px, 0) skewX(${outSkew.toFixed(2)}deg) scale(${(1 - 0.05 * easeOut).toFixed(3)})`;
+      } else if (preset.anim === 'zoom-in') {
+        const outScale = 1 + 0.16 * easeOut;
+        deck.style.transform = `translate3d(0px, ${(-easeOut * 12).toFixed(1)}px, 0) scale(${outScale.toFixed(3)})`;
+      } else if (preset.anim === 'skew-warp') {
+        const outSkewX = -easeOut * 16;
+        const outSkewY = easeOut * 8;
+        deck.style.transform = `translate3d(0px, 0px, 0) skew(${outSkewX.toFixed(2)}deg, ${outSkewY.toFixed(2)}deg) scale(${(1 - 0.08 * easeOut).toFixed(3)})`;
+      } else if (preset.anim === 'pendulum-swing') {
+        const outAngle = -easeOut * 14;
+        const outY = -easeOut * 16;
+        deck.style.transform = `translate3d(0px, ${outY.toFixed(1)}px, 0) rotate(${outAngle.toFixed(2)}deg) scale(${(1 - 0.05 * easeOut).toFixed(3)})`;
+      }
+
+      if (preset.trans === 'T3-clip-path') {
+        const insetLeft = (easeOut * 100).toFixed(1);
+        const clipVal = `inset(0% 0% 0% ${insetLeft}% round 8px)`;
+        deck.style.clipPath = clipVal;
+        deck.style.webkitClipPath = clipVal;
+        deck.style.opacity = endFade.toFixed(3);
+      } else if (preset.trans === 'T4-slide-push') {
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      } else if (preset.trans === 'T5-scale-dive') {
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      } else if (preset.trans === 'T2-blur-dissolve') {
+        const blurPx = (easeOut * 6).toFixed(2);
+        deck.style.filter = `blur(${blurPx}px)`;
+        deck.style.opacity = ((1 - easeOut) * endFade).toFixed(3);
+      }
+    }
+
+    function updateDynamicCarouselAnimation(elapsedSec) {
+      const startSec = CONFIG.calcCardStartSec;
+      const endSec = CONFIG.calcCardEndSec;
+      const interval = CONFIG.calcStepIntervalSec;
+      const transDur = CONFIG.calcSlideTransitionSec;
+
+      if (elapsedSec < startSec || elapsedSec > endSec) {
+        slideDecks.forEach((d, idx) => {
+          d.style.opacity = '0';
+          d.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
+          resetDeckFx(d);
+          updateLeftBoxContent(idx, idx, 0, false);
+        });
+        return;
+      }
+
+      const localT = elapsedSec - startSec;
+      const stepIndex = Math.floor(localT / interval);
+      const stepElapsed = localT - stepIndex * interval;
+
+      const activeIdx = stepIndex % 2;
+      const prevIdx = (stepIndex + 1) % 2;
+
+      const activeDeck = slideDecks[activeIdx];
+      const prevDeck = slideDecks[prevIdx];
+
+      const currentPreset = STEP_FX_PRESETS[stepIndex % STEP_FX_PRESETS.length];
+      const prevPreset = STEP_FX_PRESETS[Math.max(0, stepIndex - 1) % STEP_FX_PRESETS.length];
+
+      const endFade = endSec - elapsedSec < 0.35 ? Math.max(0, (endSec - elapsedSec) / 0.35) : 1;
+
+      if (stepElapsed < transDur) {
+        const p = Math.max(0, Math.min(1, stepElapsed / transDur));
+        applyEnterFx(activeDeck, currentPreset, p, endFade);
+
+        if (stepIndex > 0) {
+          applyExitFx(prevDeck, prevPreset, p, endFade);
+        } else {
+          prevDeck.style.opacity = '0';
+          resetDeckFx(prevDeck);
+        }
+      } else {
+        resetDeckFx(activeDeck);
+        activeDeck.style.opacity = endFade.toFixed(3);
+        activeDeck.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg) skew(0deg, 0deg) scale(1)';
+
+        prevDeck.style.opacity = '0';
+        prevDeck.style.transform = 'translate3d(0, 26px, 0) scale(0.92)';
+        resetDeckFx(prevDeck);
+      }
+
+      updateLeftBoxContent(activeIdx, stepIndex, stepElapsed, true);
+      updateLeftBoxContent(prevIdx, Math.max(0, stepIndex - 1), 0, false);
+    }
+
+    /* বর্ডার লাইন ট্রিম: ০ থেকে ৩ সেকেন্ডের মধ্যে প্রথম বর্ডার পয়েন্ট থেকে দ্বিতীয় বর্ডার পয়েন্ট পর্যন্ত */
+    function evaluateBorderLineTrimAt(elapsedSec) {
+      const startSec = CONFIG.borderTrimStartSec;
+      const endSec = CONFIG.borderTrimEndSec;
+      const dur = Math.max(0.01, endSec - startSec);
+      const linearT = Math.max(0, Math.min(1, (elapsedSec - startSec) / dur));
+      const trimmedRatio = easeInOutCubic(linearT);
+      return sampleSegmentAtRatio(borderLineMetrics, trimmedRatio).subPts;
+    }
+
+    function evaluateCanalTrimAt(elapsedSec) {
+      if (elapsedSec <= T_P1_END) {
+        return { drawnPts: [POINT_1], currentPt: POINT_1, remainingMeters: totalCanalMeters, isStayingAtP1: true, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+      }
+      if (elapsedSec <= T_P2_ARRIVE) {
+        const r1 = (elapsedSec - T_P1_END) / CONFIG.step1TrimSec;
+        const sampled1 = sampleSegmentAtRatio(step1Metrics, r1);
+        return { drawnPts: sampled1.subPts, currentPt: sampled1.headPt, remainingMeters: totalCanalMeters - sampled1.meters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+      }
+      if (elapsedSec <= T_P2_END) {
+        return { drawnPts: step1Metrics.pts.slice(), currentPt: POINT_2, remainingMeters: totalCanalMeters - step1Meters, isStayingAtP1: false, isStayingAtP2: true, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+      }
+      if (elapsedSec <= T_P3_ARRIVE) {
+        const r2 = (elapsedSec - T_P2_END) / CONFIG.step2TrimSec;
+        const sampled2 = sampleSegmentAtRatio(step2Metrics, r2);
+        return { drawnPts: [...step1Metrics.pts, ...sampled2.subPts.slice(1)], currentPt: sampled2.headPt, remainingMeters: Math.max(0, totalCanalMeters - (step1Meters + sampled2.meters)), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: true, isLightBluePhase: false, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+      }
+      if (elapsedSec <= T_P3_END) {
+        return { drawnPts: FULL_CANAL_PATH, currentPt: POINT_3, remainingMeters: returnBackMeters, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: [], isReturningBack: false, bufferReveal01: 0 };
+      }
+      if (elapsedSec <= T_VIA4_ARRIVE) {
+        const rBack = easeInOutCubic((elapsedSec - T_P3_END) / CONFIG.returnBackDurationSec);
+        const sampledBack = sampleSegmentAtRatio(returnBackMetrics, rBack);
+        return { drawnPts: FULL_CANAL_PATH, currentPt: sampledBack.headPt, remainingMeters: Math.max(0, returnBackMeters - sampledBack.meters), isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: sampledBack.subPts, isReturningBack: true, bufferReveal01: 0 };
+      }
+
+      const extraElapsed = Math.max(0, elapsedSec - T_VIA4_CALLOUT_END);
+      const stepwiseSpread01 = Math.max(0, Math.min(1, extraElapsed / CONFIG.extraStepwiseSpreadSec));
+
+      let focusPt = BACK_VIA_4_TARGET;
+      if (elapsedSec >= CONFIG.endCenterStartSec) {
+        const shiftDur = Math.max(0.01, CONFIG.endCenterArriveSec - CONFIG.endCenterStartSec);
+        const shiftProg = Math.max(0, Math.min(1, (elapsedSec - CONFIG.endCenterStartSec) / shiftDur));
+        const shiftEase = easeInOutCubic(shiftProg);
+        focusPt = {
+          lat: BACK_VIA_4_TARGET.lat + (POINT_3.lat - BACK_VIA_4_TARGET.lat) * shiftEase,
+          lng: BACK_VIA_4_TARGET.lng + (POINT_3.lng - BACK_VIA_4_TARGET.lng) * shiftEase
+        };
+      }
+
+      return { drawnPts: FULL_CANAL_PATH, currentPt: focusPt, remainingMeters: 0, isStayingAtP1: false, isStayingAtP2: false, waterFlowActive: false, isLightBluePhase: true, returnFlowPts: returnBackMetrics.pts.slice(), isReturningBack: false, bufferReveal01: stepwiseSpread01 };
+    }
+
+    function getExclusiveCalloutReveal(elapsedSec, startSec, endSec) {
+      if (elapsedSec < startSec || elapsedSec >= endSec) return 0;
+      const inProg = Math.min(1, (elapsedSec - startSec) / 0.35);
+      const outProg = Math.min(1, (endSec - elapsedSec) / 0.30);
+      return Math.min(inProg, outProg);
+    }
+
+    const cam = {
+      lat: POINT_1.lat,
+      lng: POINT_1.lng,
+      zoom: CONFIG.startZoomZ,
+      rotZ: CONFIG.initialRotationDeg,
+      tiltX: CONFIG.tiltDeg,
+      posZ: CONFIG.initialPosZ
+    };
+
+    let autoCameraActive = true;
+
+    function toCanvas(lat, lng) {
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const pt = toWorldPx(lat, lng, cam.zoom);
+      return { x: cw / 2 + (pt.x - c.x), y: ch / 2 + (pt.y - c.y) };
+    }
+
+    function projectLatLngToScreen(lat, lng) {
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const pt = toWorldPx(lat, lng, cam.zoom);
+      const dx = pt.x - c.x;
+      const dy = pt.y - c.y;
+
+      const sx = dx * CONFIG.steadyScale;
+      const sy = dy * CONFIG.steadyScale;
+
+      const rz = (cam.rotZ * Math.PI) / 180;
+      const rx = sx * Math.cos(rz) - sy * Math.sin(rz);
+      const ry = sx * Math.sin(rz) + sy * Math.cos(rz);
+
+      const tx = (cam.tiltX * Math.PI) / 180;
+      const x3 = rx;
+      const y3 = ry * Math.cos(tx);
+      const z3 = ry * Math.sin(tx) + cam.posZ;
+
+      const denom = Math.max(200, CONFIG.perspectivePx - z3);
+      const persp = CONFIG.perspectivePx / denom;
+
+      return { x: vw / 2 + x3 * persp, y: vh / 2 + y3 * persp };
+    }
+
+    function viewportToLatLng(vx, vy) {
+      const dx = vx - vw / 2;
+      const dy = vy - vh / 2;
+      const rad = (-cam.rotZ * Math.PI) / 180;
+      const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      return worldPxToLatLng(c.x + rx, c.y + ry, cam.zoom);
+    }
+
+    function zoomAtPoint(deltaZoom, anchorVx, anchorVy) {
+      autoCameraActive = false;
+      const newZoom = Math.max(CONFIG.minZoom, Math.min(CONFIG.maxZoom, cam.zoom + deltaZoom));
+      if (Math.abs(newZoom - cam.zoom) < 0.0001) return;
+
+      const geoUnderMouse = viewportToLatLng(anchorVx, anchorVy);
+      cam.zoom = newZoom;
+
+      const dx = anchorVx - vw / 2;
+      const dy = anchorVy - vh / 2;
+      const rad = (-cam.rotZ * Math.PI) / 180;
+      const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+      const newMouseWorld = toWorldPx(geoUnderMouse.lat, geoUnderMouse.lng, cam.zoom);
+      const newCenterGeo = worldPxToLatLng(newMouseWorld.x - rx, newMouseWorld.y - ry, cam.zoom);
+      cam.lat = newCenterGeo.lat;
+      cam.lng = newCenterGeo.lng;
+    }
+
+    const mouse = { dragging: false, moved: false, downX: 0, downY: 0, lastX: 0, lastY: 0 };
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomAtPoint(e.deltaY < 0 ? 0.55 : -0.55, e.clientX, e.clientY);
+    }, { passive: false });
+
+    stage.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      mouse.dragging = true;
+      mouse.moved = false;
+      mouse.downX = e.clientX;
+      mouse.downY = e.clientY;
+      mouse.lastX = e.clientX;
+      mouse.lastY = e.clientY;
+      stage.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!mouse.dragging) return;
+      const dx = e.clientX - mouse.lastX;
+      const dy = e.clientY - mouse.lastY;
+      if (Math.hypot(e.clientX - mouse.downX, e.clientY - mouse.downY) > 5) {
+        mouse.moved = true;
+        autoCameraActive = false;
+      }
+      mouse.lastX = e.clientX;
+      mouse.lastY = e.clientY;
+
+      if (!mouse.moved) return;
+      const rad = (-cam.rotZ * Math.PI) / 180;
+      const rdx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const rdy = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+      const c = toWorldPx(cam.lat, cam.lng, cam.zoom);
+      const moved = worldPxToLatLng(c.x - rdx, c.y - rdy, cam.zoom);
+      cam.lat = moved.lat;
+      cam.lng = moved.lng;
+    });
+
+    window.addEventListener('mouseup', () => {
+      const wasClick = mouse.dragging && !mouse.moved;
+      mouse.dragging = false;
+      stage.classList.remove('dragging');
+      if (wasClick && screenTouchEnabled) {
+        animationPausedByTouch = !animationPausedByTouch;
+        lastTs = performance.now();
+      }
+    });
+
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      mouse.moved = false;
+      mouse.downX = e.touches[0].clientX;
+      mouse.downY = e.touches[0].clientY;
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      if (Math.hypot(e.touches[0].clientX - mouse.downX, e.touches[0].clientY - mouse.downY) > 8) {
+        mouse.moved = true;
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchend', () => {
+      if (!mouse.moved && screenTouchEnabled) {
+        animationPausedByTouch = !animationPausedByTouch;
+        lastTs = performance.now();
+      }
+    });
+
+    function drawFallbackMapBase(zLevel) {
+      const ts = CONFIG.tileSize;
+      const factor = Math.pow(2, cam.zoom - zLevel);
+      const centerZ = toWorldPx(cam.lat, cam.lng, zLevel);
+      const stepPx = ts * factor;
+      if (stepPx < 12) return;
+
+      const startX = cw / 2 - ((centerZ.x * factor) % stepPx);
+      const startY = ch / 2 - ((centerZ.y * factor) % stepPx);
+
+      osmCtx.save();
+      osmCtx.fillStyle = '#edeae4';
+      osmCtx.fillRect(0, 0, cw, ch);
+
+      osmCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      osmCtx.lineWidth = 1;
+      for (let gx = startX; gx <= cw; gx += stepPx) {
+        osmCtx.beginPath(); osmCtx.moveTo(gx, 0); osmCtx.lineTo(gx, ch); osmCtx.stroke();
+      }
+      for (let gy = startY; gy <= ch; gy += stepPx) {
+        osmCtx.beginPath(); osmCtx.moveTo(0, gy); osmCtx.lineTo(cw, gy); osmCtx.stroke();
+      }
+
+      const fullScr = FULL_CANAL_PATH.map((p) => toCanvas(p.lat, p.lng));
+      if (fullScr.length > 1) {
+        osmCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        osmCtx.lineWidth = 3;
+        osmCtx.setLineDash([6, 6]);
+        osmCtx.beginPath();
+        osmCtx.moveTo(fullScr[0].x, fullScr[0].y);
+        for (let i = 1; i < fullScr.length; i++) osmCtx.lineTo(fullScr[i].x, fullScr[i].y);
+        osmCtx.stroke();
+      }
+      osmCtx.restore();
+    }
+
+    function drawTileLayerAtZoom(zLevel) {
+      const ts = CONFIG.tileSize;
+      const factor = Math.pow(2, cam.zoom - zLevel);
+      const centerZ = toWorldPx(cam.lat, cam.lng, zLevel);
+
+      const halfW = (cw / 2) / factor;
+      const halfH = (ch / 2) / factor;
+
+      const minX = Math.floor((centerZ.x - halfW) / ts);
+      const maxX = Math.floor((centerZ.x + halfW) / ts);
+      const minY = Math.max(0, Math.floor((centerZ.y - halfH) / ts));
+      const maxY = Math.min(Math.pow(2, zLevel) - 1, Math.floor((centerZ.y + halfH) / ts));
+      const totalX = Math.pow(2, zLevel);
+
+      for (let ty = minY; ty <= maxY; ty++) {
+        for (let tx = minX; tx <= maxX; tx++) {
+          const wx = ((tx % totalX) + totalX) % totalX;
+          const dx = cw / 2 + (tx * ts - centerZ.x) * factor;
+          const dy = ch / 2 + (ty * ts - centerZ.y) * factor;
+          const size = ts * factor + 0.8;
+
+          const tile = fetchOsmTile(zLevel, wx, ty);
+          if (tile.loaded) {
+            osmCtx.drawImage(tile.img, dx, dy, size, size);
+          } else {
+            for (let pz = zLevel - 1; pz >= Math.max(1, zLevel - 5); pz--) {
+              const pFactor = Math.pow(2, zLevel - pz);
+              const px = Math.floor(wx / pFactor);
+              const py = Math.floor(ty / pFactor);
+              const pTotalX = Math.pow(2, pz);
+              const pWx = ((px % pTotalX) + pTotalX) % pTotalX;
+              const pTile = osmCache.get(`${pz}/${pWx}/${py}`);
+              if (pTile && pTile.loaded && pTile.img.naturalWidth > 0) {
+                const subX = (wx % pFactor) / pFactor;
+                const subY = (ty % pFactor) / pFactor;
+                const sSize = pTile.img.naturalWidth / pFactor;
+                osmCtx.drawImage(pTile.img, subX * pTile.img.naturalWidth, subY * pTile.img.naturalHeight, sSize, sSize, dx, dy, size, size);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawOsmTiles() {
+      const targetZ = Math.max(1, Math.min(19, Math.round(cam.zoom)));
+      drawFallbackMapBase(targetZ);
+      if (targetZ - 2 >= 1) drawTileLayerAtZoom(targetZ - 2);
+      if (targetZ - 1 >= 1) drawTileLayerAtZoom(targetZ - 1);
+      drawTileLayerAtZoom(targetZ);
+    }
+
+    function updateLockedSvgPins() {
+      const zoomProgress = Math.max(0, Math.min(1.5, (cam.zoom - CONFIG.startZoomZ) / 3.0));
+      const basePinScale = Math.max(0.55, 0.72 + zoomProgress * 0.88);
+
+      for (let i = 0; i < LOCKED_PLACES.length; i++) {
+        const place = LOCKED_PLACES[i];
+        const el = pinDomItems[i];
+        const s = projectLatLngToScreen(place.lat, place.lng);
+
+        if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) {
+          el.style.display = 'none';
+          continue;
+        }
+
+        const pinScale = Number((basePinScale * (place.sizeMultiplier || 1.0)).toFixed(3));
+        el.style.display = 'flex';
+        const tipOffsetX = -(CONFIG.pinWidthPx * 0.5) * pinScale;
+        const tipOffsetY = -CONFIG.pinHeightPx * pinScale;
+        el.style.transform = `translate3d(${Math.round(s.x + tipOffsetX)}px, ${Math.round(s.y + tipOffsetY)}px, 0px) rotate(0deg) scale(${pinScale})`;
+      }
+    }
+
+    function fillRoundedQuadCell(ctx, p00, p10, p11, p01, insetRatio = 0.085, cornerRadiusRatio = 0.24) {
+      const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      const bilerp = (u, v) => lerp(lerp(p00, p10, u), lerp(p01, p11, u), v);
+      const corners = [
+        bilerp(insetRatio, insetRatio),
+        bilerp(1 - insetRatio, insetRatio),
+        bilerp(1 - insetRatio, 1 - insetRatio),
+        bilerp(insetRatio, 1 - insetRatio)
+      ];
+
+      ctx.beginPath();
+      for (let c = 0; c < 4; c++) {
+        const prev = corners[(c + 3) % 4];
+        const curr = corners[c];
+        const next = corners[(c + 1) % 4];
+        const dPrev = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        const dNext = Math.hypot(next.x - curr.x, next.y - curr.y);
+        const rad = Math.min(dPrev, dNext) * cornerRadiusRatio;
+        const startPt = lerp(curr, prev, dPrev > 0.001 ? rad / dPrev : 0);
+        const endPt = lerp(curr, next, dNext > 0.001 ? rad / dNext : 0);
+        if (c === 0) ctx.moveTo(startPt.x, startPt.y);
+        else ctx.lineTo(startPt.x, startPt.y);
+        ctx.quadraticCurveTo(curr.x, curr.y, endPt.x, endPt.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawIsometricBufferZone(pts, reveal01) {
+      if (!pts || pts.length < 2 || reveal01 <= 0.005) return;
+
+      const scr = pts.map((p) => toCanvas(p.lat, p.lng));
+      const midLatRad = (pts[0].lat * Math.PI) / 180;
+      const metersPerPx = (156543.03392 * Math.cos(midLatRad)) / Math.pow(2, cam.zoom);
+
+      const fullHalfWidthPx = CONFIG.bufferHalfWidthMeters / Math.max(0.05, metersPerPx);
+      if (fullHalfWidthPx < 3) return;
+
+      const cumDist = [0];
+      for (let i = 1; i < scr.length; i++) {
+        cumDist.push(cumDist[i - 1] + Math.hypot(scr[i].x - scr[i - 1].x, scr[i].y - scr[i - 1].y));
+      }
+      const totalPxLen = Math.max(1, cumDist[cumDist.length - 1]);
+
+      const sampleAtDist = (targetD) => {
+        const d = Math.max(0, Math.min(totalPxLen, targetD));
+        let idx = 0;
+        while (idx < cumDist.length - 2 && cumDist[idx + 1] < d) idx++;
+        const segLen = Math.max(0.0001, cumDist[idx + 1] - cumDist[idx]);
+        const frac = (d - cumDist[idx]) / segLen;
+        const pA = scr[idx], pB = scr[idx + 1];
+        const px = pA.x + (pB.x - pA.x) * frac;
+        const py = pA.y + (pB.y - pA.y) * frac;
+        let tx = pB.x - pA.x, ty = pB.y - pA.y;
+        const tLen = Math.hypot(tx, ty) || 1;
+        return { x: px, y: py, nx: -ty / tLen, ny: tx / tLen };
+      };
+
+      const colsPerSide = 7;
+      const cellWidthPx = fullHalfWidthPx / colsPerSide;
+      const rowsAlongPath = Math.max(10, Math.min(24, Math.round(totalPxLen / Math.max(10, cellWidthPx * 1.15))));
+
+      const tileBlueShades = [
+        { r: 11, g: 99, b: 168, a: 0.92 },
+        { r: 34, g: 132, b: 201, a: 0.80 },
+        { r: 74, g: 161, b: 221, a: 0.66 },
+        { r: 116, g: 187, b: 233, a: 0.52 },
+        { r: 156, g: 210, b: 242, a: 0.38 },
+        { r: 192, g: 228, b: 248, a: 0.25 },
+        { r: 222, g: 241, b: 252, a: 0.14 }
+      ];
+
+      geoCtx.save();
+      [1, -1].forEach((side) => {
+        for (let r = 0; r < rowsAlongPath; r++) {
+          const u0 = r / rowsAlongPath, u1 = (r + 1) / rowsAlongPath, uMid = (u0 + u1) * 0.5;
+          const s0 = sampleAtDist(u0 * totalPxLen), s1 = sampleAtDist(u1 * totalPxLen);
+          const edgeTaper = Math.sin(Math.PI * Math.pow(uMid, 0.85));
+          const activeColsForRow = Math.max(2, Math.min(colsPerSide, Math.ceil(colsPerSide * (0.42 + 0.58 * edgeTaper))));
+
+          for (let c = 0; c < activeColsForRow; c++) {
+            const stepWindow = 1 / colsPerSide;
+            const rawStepProg = Math.max(0, Math.min(1, (reveal01 - c * stepWindow * 0.82) / (stepWindow * 1.35)));
+            if (rawStepProg <= 0.005) continue;
+
+            const stepEase = easeOutQuart(rawStepProg);
+            const dIn = c * cellWidthPx * stepEase;
+            const dOut = (c + stepEase) * cellWidthPx;
+
+            const p00 = { x: s0.x + s0.nx * dIn * side, y: s0.y + s0.ny * dIn * side };
+            const p10 = { x: s0.x + s0.nx * dOut * side, y: s0.y + s0.ny * dOut * side };
+            const p11 = { x: s1.x + s1.nx * dOut * side, y: s1.y + s1.ny * dOut * side };
+            const p01 = { x: s1.x + s1.nx * dIn * side, y: s1.y + s1.ny * dIn * side };
+
+            const shade = tileBlueShades[Math.min(tileBlueShades.length - 1, c)];
+            geoCtx.fillStyle = `rgba(${shade.r}, ${shade.g}, ${shade.b}, ${(shade.a * stepEase).toFixed(3)})`;
             fillRoundedQuadCell(geoCtx, p00, p10, p11, p01, 0.085, 0.25);
           }
         }
